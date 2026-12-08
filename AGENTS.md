@@ -34,12 +34,50 @@
 
 ## Команды
 
-> Заполнится на этапе 1. Ожидаемые:
-> - `pnpm install` — установка JS-зависимостей
-> - `pnpm tauri dev` (в `apps/desktop`) — запуск в режиме разработки
-> - `pnpm tauri build` — сборка установщиков
-> - `cargo test --workspace` — тесты Rust
-> - `pnpm test` / `pnpm lint` / `pnpm typecheck` — тесты и проверки фронтенда
+Все команды — из корня репозитория.
+
+| Команда | Что делает |
+|---|---|
+| `pnpm install` | установить JS-зависимости всех пакетов |
+| `pnpm dev` | запустить приложение в режиме разработки (Vite + Tauri, горячая перезагрузка UI) |
+| `pnpm build` | собрать установщики в `target/release/bundle/` |
+| `pnpm lint` / `pnpm format` / `pnpm format:check` | ESLint / Prettier |
+| `pnpm typecheck` | проверка типов TypeScript во всех пакетах |
+| `pnpm test` | тесты фронтенда (Vitest) |
+| `pnpm gen:types` | сгенерировать TS-типы из Rust (`ts-rs`) в `packages/shared/src/generated` |
+| `cargo test --workspace` | тесты Rust |
+| `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
+| `cargo fmt --all` | форматирование Rust |
+
+Уровень логов: переменная `YTD_LOG` (например `YTD_LOG=debug pnpm dev`).
+
+Перед завершением задачи прогнать: `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test`
+и `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`.
+
+## Структура кода
+
+```
+crates/core/src/          ядро (без Tauri)
+  settings.rs             модель настроек, SettingsStore (JSON, атомарная запись)
+  paths.rs                системная «Загрузки», цепочка выбора папки сохранения
+  logging.rs, redact.rs   логи в файл + маскировка секретов
+  error.rs                Error (внутри Rust) и ErrorPayload (уходит в UI)
+  info.rs                 AppInfo, FolderKind
+apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI)
+apps/desktop/src/         интерфейс
+  lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
+  state/                  контекст настроек
+  i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
+  pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
+packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)
+```
+
+### Как добавить команду Rust → UI
+1. Логика — в `crates/core`, тип для UI — с `#[derive(TS)] #[ts(export)]`.
+2. Тонкая команда в `apps/desktop/src-tauri/src/commands.rs` + регистрация в `generate_handler!` (`main.rs`).
+3. `pnpm gen:types`, экспорт типа в `packages/shared/src/index.ts`.
+4. Обёртка в `apps/desktop/src/lib/api.ts`.
+5. Если UI нужен доступ к плагину Tauri — минимальное разрешение в `src-tauri/capabilities/default.json`.
 
 ## Языки
 

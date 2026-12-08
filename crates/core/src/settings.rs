@@ -1,0 +1,297 @@
+//! Настройки приложения: модель, значения по умолчанию, хранение в JSON-файле.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::RwLock;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{Error, Result};
+
+pub const SETTINGS_FILE: &str = "settings.json";
+pub const MIN_PARALLEL: u8 = 1;
+pub const MAX_PARALLEL: u8 = 8;
+
+/// Все настройки приложения.
+///
+/// `#[serde(default)]` на структурах: если в файле нет поля (старая версия
+/// приложения), берётся значение по умолчанию — файл не «ломается» при обновлениях.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Settings {
+    pub language: Language,
+    pub theme: Theme,
+    pub downloads: DownloadSettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: Language::System,
+            theme: Theme::System,
+            downloads: DownloadSettings::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Language {
+    /// Язык системы (русский, если система на русском, иначе английский).
+    System,
+    Ru,
+    En,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct DownloadSettings {
+    /// Папка по умолчанию. `None` — системная папка «Загрузки» (DL-4).
+    pub default_dir: Option<PathBuf>,
+    /// Что скачивать по умолчанию (DL-2).
+    pub mode: DownloadMode,
+    /// Максимальная высота кадра, например 1080. `None` — лучшее доступное (DL-3, DL-3a).
+    pub max_height: Option<u32>,
+    /// Что делать, если файл уже существует (DL-7).
+    pub on_file_exists: FileExistsPolicy,
+    /// Сколько загрузок идёт одновременно (DL-6).
+    pub max_parallel: u8,
+}
+
+impl Default for DownloadSettings {
+    fn default() -> Self {
+        Self {
+            default_dir: None,
+            mode: DownloadMode::VideoAudio,
+            max_height: None,
+            on_file_exists: FileExistsPolicy::Rename,
+            max_parallel: 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DownloadMode {
+    /// Видео со звуком.
+    VideoAudio,
+    /// Только аудио.
+    AudioOnly,
+    /// Только видеодорожка, без звука.
+    VideoOnly,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum FileExistsPolicy {
+    /// Добавить суффикс « (1)», « (2)»…
+    Rename,
+    Overwrite,
+    Skip,
+}
+
+impl Settings {
+    /// Проверка настроек, пришедших из UI. Ошибка — если значение недопустимо.
+    pub fn validate(&self) -> Result<()> {
+        let d = &self.downloads;
+        if !(MIN_PARALLEL..=MAX_PARALLEL).contains(&d.max_parallel) {
+            return Err(Error::InvalidSettings(format!(
+                "maxParallel must be in {MIN_PARALLEL}..={MAX_PARALLEL}, got {}",
+                d.max_parallel
+            )));
+        }
+        if let Some(dir) = &d.default_dir
+            && !dir.is_absolute()
+        {
+            return Err(Error::InvalidSettings(format!(
+                "defaultDir must be an absolute path, got {}",
+                dir.display()
+            )));
+        }
+        if d.max_height == Some(0) {
+            return Err(Error::InvalidSettings("maxHeight must be > 0".into()));
+        }
+        Ok(())
+    }
+
+    /// Исправляет недопустимые значения из файла (файл могли отредактировать руками),
+    /// вместо того чтобы отказываться запускаться.
+    fn normalized(mut self) -> Self {
+        let d = &mut self.downloads;
+        d.max_parallel = d.max_parallel.clamp(MIN_PARALLEL, MAX_PARALLEL);
+        if d.default_dir.as_deref().is_some_and(|p| !p.is_absolute()) {
+            d.default_dir = None;
+        }
+        if d.max_height == Some(0) {
+            d.max_height = None;
+        }
+        self
+    }
+}
+
+/// Хранилище настроек: держит актуальную копию в памяти и сохраняет в JSON.
+/// Потокобезопасно — можно разделять между командами Tauri.
+#[derive(Debug)]
+pub struct SettingsStore {
+    path: PathBuf,
+    current: RwLock<Settings>,
+}
+
+impl SettingsStore {
+    /// Открывает (или создаёт) хранилище в каталоге настроек приложения.
+    /// Повреждённый файл не роняет приложение: он переименовывается в
+    /// `settings.corrupted.json`, а настройки сбрасываются на значения по умолчанию.
+    pub fn open(config_dir: &Path) -> Result<Self> {
+        fs::create_dir_all(config_dir).map_err(|e| Error::io(config_dir, e))?;
+        let path = config_dir.join(SETTINGS_FILE);
+        let settings = Self::load(&path);
+        Ok(Self {
+            path,
+            current: RwLock::new(settings),
+        })
+    }
+
+    fn load(path: &Path) -> Settings {
+        let raw = match fs::read_to_string(path) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                tracing::info!("settings file not found, using defaults");
+                return Settings::default();
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot read settings file, using defaults");
+                return Settings::default();
+            }
+        };
+        match serde_json::from_str::<Settings>(&raw) {
+            Ok(settings) => settings.normalized(),
+            Err(e) => {
+                let backup = path.with_file_name("settings.corrupted.json");
+                tracing::warn!(error = %e, backup = %backup.display(), "settings file is corrupted, resetting to defaults");
+                if let Err(e) = fs::rename(path, &backup) {
+                    tracing::warn!(error = %e, "cannot back up corrupted settings file");
+                }
+                Settings::default()
+            }
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn get(&self) -> Settings {
+        self.current
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Проверяет, сохраняет на диск и только потом применяет новые настройки.
+    pub fn update(&self, new: Settings) -> Result<Settings> {
+        new.validate()?;
+        let mut current = self.current.write().unwrap_or_else(|e| e.into_inner());
+        write_atomic(&self.path, &serde_json::to_vec_pretty(&new)?)?;
+        *current = new.clone();
+        tracing::info!("settings saved");
+        Ok(new)
+    }
+}
+
+/// Запись через временный файл + rename: при сбое посреди записи
+/// старый файл остаётся целым.
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, bytes).map_err(|e| Error::io(&tmp, e))?;
+    fs::rename(&tmp, path).map_err(|e| Error::io(path, e))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn abs_dir() -> PathBuf {
+        std::env::temp_dir().join("ytd-test")
+    }
+
+    #[test]
+    fn defaults_are_valid() {
+        Settings::default().validate().unwrap();
+    }
+
+    #[test]
+    fn missing_file_gives_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path()).unwrap();
+        assert_eq!(store.get(), Settings::default());
+    }
+
+    #[test]
+    fn update_persists_between_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path()).unwrap();
+        let mut s = store.get();
+        s.theme = Theme::Dark;
+        s.downloads.default_dir = Some(abs_dir());
+        s.downloads.max_height = Some(1080);
+        store.update(s.clone()).unwrap();
+
+        let reopened = SettingsStore::open(dir.path()).unwrap();
+        assert_eq!(reopened.get(), s);
+    }
+
+    #[test]
+    fn invalid_update_is_rejected_and_not_applied() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path()).unwrap();
+        let mut s = store.get();
+        s.downloads.max_parallel = 0;
+        assert!(matches!(store.update(s), Err(Error::InvalidSettings(_))));
+
+        let mut s = store.get();
+        s.downloads.default_dir = Some(PathBuf::from("relative/dir"));
+        assert!(store.update(s).is_err());
+
+        assert_eq!(store.get(), Settings::default());
+    }
+
+    #[test]
+    fn corrupted_file_is_backed_up_and_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(SETTINGS_FILE), "{ not json").unwrap();
+        let store = SettingsStore::open(dir.path()).unwrap();
+        assert_eq!(store.get(), Settings::default());
+        assert!(dir.path().join("settings.corrupted.json").exists());
+    }
+
+    #[test]
+    fn partial_file_fills_missing_fields_and_normalizes() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(SETTINGS_FILE),
+            r#"{ "theme": "light", "downloads": { "maxParallel": 99 } }"#,
+        )
+        .unwrap();
+        let s = SettingsStore::open(dir.path()).unwrap().get();
+        assert_eq!(s.theme, Theme::Light);
+        assert_eq!(s.language, Language::System);
+        assert_eq!(s.downloads.max_parallel, MAX_PARALLEL);
+        assert_eq!(s.downloads.mode, DownloadMode::VideoAudio);
+    }
+}

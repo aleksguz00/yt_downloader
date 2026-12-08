@@ -3,7 +3,7 @@
 Кроссплатформенное (Linux + Windows) десктопное приложение для поиска и скачивания видео с YouTube
 в папку на компьютере. В будущем — браузерное расширение, которое работает в связке с десктопным приложением.
 
-> Статус: **этап 0 — проектирование**. Кода пока нет, есть документация и план.
+> Статус: **этап 1 — каркас приложения**: окно, навигация, настройки, темы, RU/EN. Скачивания пока нет.
 > Актуальный прогресс — в [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Идея
@@ -70,7 +70,33 @@ docs/               документация, план, ADR
 
 ## Сборка и запуск
 
-Будет описано после этапа 1 (каркас приложения).
+### Что нужно установить
+
+- **Node.js 20.19+** (рекомендуется 22 или 24 LTS) и **pnpm**
+- **Rust** (stable) — `rustup` или пакет дистрибутива
+- Системные библиотеки для Tauri:
+  - **Arch / CachyOS:** `sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl librsvg`
+  - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+  - **Fedora:** `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel` и группу `c-development`
+  - **Windows:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (компонент «Desktop development with C++»); WebView2 уже есть в Windows 10/11
+
+### Запуск
+
+```bash
+pnpm install     # один раз и после смены зависимостей
+pnpm dev         # приложение в режиме разработки
+pnpm build       # установщики → target/release/bundle/
+```
+
+Первый `pnpm dev` долгий (несколько минут): компилируются Rust-зависимости. Дальше — секунды.
+Остальные команды — в [AGENTS.md](AGENTS.md#команды).
+
+### Где приложение хранит данные
+
+| | Linux | Windows |
+|---|---|---|
+| Настройки | `~/.config/io.github.ytdownloader.desktop/settings.json` | `%APPDATA%\io.github.ytdownloader.desktop\settings.json` |
+| Логи | `~/.local/share/io.github.ytdownloader.desktop/logs/` | `%LOCALAPPDATA%\io.github.ytdownloader.desktop\logs\` |
 
 ## Документация
 

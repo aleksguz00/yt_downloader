@@ -1,0 +1,76 @@
+{
+  "nav": {
+    "search": "Search",
+    "links": "Links",
+    "queue": "Queue",
+    "account": "Account",
+    "settings": "Settings"
+  },
+  "pages": {
+    "search": {
+      "title": "Search",
+      "placeholder": "Search YouTube videos",
+      "stub": "Search with YouTube-style result cards is coming in stage 6."
+    },
+    "links": {
+      "title": "Download by links",
+      "stub": "Single-link download is stage 3, a whole list of links is stage 4."
+    },
+    "queue": {
+      "title": "Download queue",
+      "stub": "Downloads with progress, speed and remaining time will appear here in stage 3."
+    },
+    "account": {
+      "title": "Account",
+      "stub": "Subscriptions, recommendations, Watch later and your playlists are stage 7."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance",
+    "language": "Language",
+    "languageSystem": "System default",
+    "theme": "Theme",
+    "themeSystem": "System default",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "downloads": "Downloads",
+    "defaultDir": "Default folder",
+    "defaultDirHint": "If not set, the system Downloads folder is used.",
+    "systemDownloadsBadge": "system",
+    "chooseDir": "Choose…",
+    "chooseDirTitle": "Default download folder",
+    "resetDir": "Reset",
+    "openDir": "Open",
+    "mode": "What to download",
+    "modeVideoAudio": "Video with audio",
+    "modeAudioOnly": "Audio only",
+    "modeVideoOnly": "Video only (no audio)",
+    "quality": "Quality",
+    "qualityBest": "Best available",
+    "qualityHint": "If a video lacks this quality, the nearest lower one is downloaded.",
+    "onFileExists": "If the file already exists",
+    "onFileExistsRename": "Save with a number: “Name (1)”",
+    "onFileExistsOverwrite": "Overwrite",
+    "onFileExistsSkip": "Skip",
+    "maxParallel": "Parallel downloads",
+    "about": "About",
+    "version": "Version",
+    "platform": "System",
+    "configDir": "Settings folder",
+    "logDir": "Logs folder",
+    "openLogs": "Open logs",
+    "saveError": "Could not save settings"
+  },
+  "errors": {
+    "io": "File or folder access error",
+    "invalidSettings": "Invalid setting value",
+    "internal": "Internal error",
+    "unknown": "Unknown error",
+    "startFailed": "The app failed to start",
+    "details": "Details"
+  },
+  "common": {
+    "loading": "Loading…"
+  }
+}

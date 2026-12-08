@@ -1,0 +1,23 @@
+[package]
+name = "ytd-core"
+description = "Core of YT Downloader: settings, paths, logging, download engine (independent of Tauri)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "ytd_core"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+dirs = "7"
+regex = "1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ts-rs = "12"
+
+[dev-dependencies]
+tempfile = "3"
