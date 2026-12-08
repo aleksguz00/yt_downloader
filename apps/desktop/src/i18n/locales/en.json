@@ -4,7 +4,8 @@
     "links": "Links",
     "queue": "Queue",
     "account": "Account",
-    "settings": "Settings"
+    "settings": "Settings",
+    "components": "Components"
   },
   "pages": {
     "search": {
@@ -65,6 +66,12 @@
   "errors": {
     "io": "File or folder access error",
     "invalidSettings": "Invalid setting value",
+    "network": "No connection or the server is unavailable",
+    "checksum": "The file was corrupted while downloading (checksum mismatch)",
+    "unsupportedPlatform": "The component is not available for this system",
+    "toolFailed": "The program does not run",
+    "busy": "The operation is already in progress",
+    "notFound": "Not found",
     "internal": "Internal error",
     "unknown": "Unknown error",
     "startFailed": "The app failed to start",
@@ -72,5 +79,72 @@
   },
   "common": {
     "loading": "Loading…"
+  },
+  "components": {
+    "title": "Components",
+    "intro": "Programs the app uses to search and download videos. Normally everything updates by itself.",
+    "checkNow": "Check for updates",
+    "checking": "Checking…",
+    "lastCheck": "Checked {{time}}",
+    "neverChecked": "Not checked for updates yet",
+    "interval": "Check for updates",
+    "intervals": {
+      "h0": "Only on startup",
+      "h6": "Every 6 hours",
+      "h12": "Every 12 hours",
+      "h24": "Daily",
+      "h72": "Every 3 days",
+      "h168": "Weekly"
+    },
+    "folder": "Components folder",
+    "openFolder": "Open",
+    "source": "Source",
+    "sourceManaged": "Built-in",
+    "sourceSystem": "System",
+    "systemNotFound": "Not found on this system (PATH)",
+    "systemHint": "The app does not update the system version — your package manager does.",
+    "version": "Version",
+    "latest": "Available",
+    "path": "Path",
+    "channel": "Update channel",
+    "channels": {
+      "stable": "Stable",
+      "nightly": "Nightly — gets fixes sooner"
+    },
+    "autoUpdate": "Update automatically",
+    "status": {
+      "ready": "Ready",
+      "update": "Update available",
+      "missing": "Not installed",
+      "systemMissing": "Not found"
+    },
+    "install": "Install",
+    "installSize": "Install ({{size}})",
+    "update": "Update to {{version}}",
+    "reinstall": "Reinstall",
+    "rollback": "Roll back to {{version}}",
+    "phase": {
+      "starting": "Preparing…",
+      "downloading": "Downloaded {{done}} of {{total}}",
+      "downloadingNoTotal": "Downloaded {{done}}",
+      "extracting": "Extracting…",
+      "testing": "Checking it runs…",
+      "done": "Done"
+    },
+    "tools": {
+      "ytDlp": "Downloads videos and fetches their details from YouTube.",
+      "ffmpeg": "Merges video with audio, converts formats, joins playlists.",
+      "deno": "Needed by yt-dlp to get links to all video formats from YouTube."
+    }
+  },
+  "setup": {
+    "title": "Components need to be downloaded",
+    "text": "The app needs these programs to search and download videos. They are downloaded from their official GitHub pages and verified by checksum.",
+    "download": "Download",
+    "downloadSize": "Download ({{size}})",
+    "useSystem": "Use system: {{tools}}",
+    "later": "Later",
+    "waiting": "Waiting",
+    "retry": "Retry"
   }
 }

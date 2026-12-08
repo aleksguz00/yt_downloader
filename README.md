@@ -3,7 +3,7 @@
 Кроссплатформенное (Linux + Windows) десктопное приложение для поиска и скачивания видео с YouTube
 в папку на компьютере. В будущем — браузерное расширение, которое работает в связке с десктопным приложением.
 
-> Статус: **этап 1 — каркас приложения**: окно, навигация, настройки, темы, RU/EN. Скачивания пока нет.
+> Статус: **этап 2 — менеджер зависимостей**: приложение само ставит и обновляет yt-dlp, ffmpeg и Deno. Скачивания видео пока нет.
 > Актуальный прогресс — в [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Идея
@@ -97,6 +97,7 @@ pnpm build       # установщики → target/release/bundle/
 |---|---|---|
 | Настройки | `~/.config/io.github.ytdownloader.desktop/settings.json` | `%APPDATA%\io.github.ytdownloader.desktop\settings.json` |
 | Логи | `~/.local/share/io.github.ytdownloader.desktop/logs/` | `%LOCALAPPDATA%\io.github.ytdownloader.desktop\logs\` |
+| Компоненты (yt-dlp, ffmpeg, Deno) | `~/.local/share/io.github.ytdownloader.desktop/bin/` | `%LOCALAPPDATA%\io.github.ytdownloader.desktop\bin\` |
 
 ## Документация
 

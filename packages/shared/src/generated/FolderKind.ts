@@ -4,4 +4,4 @@
  * Папки, которые UI может попросить открыть в файловом менеджере.
  * Перечисление вместо произвольного пути — чтобы UI не мог открыть что угодно.
  */
-export type FolderKind = "downloads" | "logs" | "config";
+export type FolderKind = "downloads" | "logs" | "config" | "components";

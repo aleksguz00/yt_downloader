@@ -10,6 +10,10 @@ os: string,
  */
 arch: string, configDir: string, settingsFile: string, logDir: string, 
 /**
+ * Каталог скачанных компонентов (yt-dlp, ffmpeg, Deno).
+ */
+binDir: string, 
+/**
  * Системная папка «Загрузки» — используется, если папка по умолчанию не задана.
  */
 systemDownloadsDir: string, };

@@ -15,7 +15,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "gen:types": "cargo test -p ytd-core --lib export_bindings && prettier --write packages/shared/src/generated"
+    "gen:types": "cargo test -p ytd-core --lib export_bindings"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

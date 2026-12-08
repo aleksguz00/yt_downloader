@@ -15,6 +15,11 @@
   --accent-contrast: #ffffff;
   --danger: #b3261e;
   --danger-bg: #fdecea;
+  --ok: #1b6e3a;
+  --ok-bg: #e3f4e8;
+  --warn: #8a5a00;
+  --warn-bg: #fff1d6;
+  --overlay: rgb(0 0 0 / 0.35);
   --radius: 10px;
 }
 
@@ -32,6 +37,11 @@
   --accent-contrast: #ffffff;
   --danger: #ff8a80;
   --danger-bg: #3b1a18;
+  --ok: #7dd89b;
+  --ok-bg: #163222;
+  --warn: #ffc966;
+  --warn-bg: #3a2c10;
+  --overlay: rgb(0 0 0 / 0.6);
 }
 
 *,
@@ -89,9 +99,27 @@ select {
   min-width: 220px;
 }
 
-button:hover,
-select:hover {
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+
+button:disabled,
+select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button[data-variant="primary"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+button[data-variant="primary"]:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 button:focus-visible,

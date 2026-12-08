@@ -3,6 +3,7 @@ import { RouterProvider } from "react-router/dom";
 
 import { Layout } from "./components/Layout";
 import { AccountPage } from "./pages/AccountPage";
+import { ComponentsPage } from "./pages/ComponentsPage";
 import { LinksPage } from "./pages/LinksPage";
 import { QueuePage } from "./pages/QueuePage";
 import { SearchPage } from "./pages/SearchPage";
@@ -19,6 +20,7 @@ const router = createHashRouter([
       { path: "links", element: <LinksPage /> },
       { path: "queue", element: <QueuePage /> },
       { path: "account", element: <AccountPage /> },
+      { path: "components", element: <ComponentsPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "*", element: <Navigate to="/search" replace /> },
     ],

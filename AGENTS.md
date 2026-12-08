@@ -45,7 +45,8 @@
 | `pnpm typecheck` | проверка типов TypeScript во всех пакетах |
 | `pnpm test` | тесты фронтенда (Vitest) |
 | `pnpm gen:types` | сгенерировать TS-типы из Rust (`ts-rs`) в `packages/shared/src/generated` |
-| `cargo test --workspace` | тесты Rust |
+| `cargo test --workspace` | тесты Rust (заодно перегенерирует TS-типы) |
+| `cargo test -p ytd-core -- --ignored --nocapture` | настоящая установка компонентов с GitHub во временную папку (~190 МБ трафика) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
 | `cargo fmt --all` | форматирование Rust |
 
@@ -63,10 +64,16 @@ crates/core/src/          ядро (без Tauri)
   logging.rs, redact.rs   логи в файл + маскировка секретов
   error.rs                Error (внутри Rust) и ErrorPayload (уходит в UI)
   info.rs                 AppInfo, FolderKind
-apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI)
+  process.rs              запуск внешних программ (без shell, без окна консоли на Windows)
+  http.rs                 общий HTTP-клиент (reqwest + rustls/ring)
+  fsutil.rs               атомарная запись, безопасный join путей из архивов
+  deps/                   менеджер yt-dlp/ffmpeg/Deno: platform.rs (что качать), github.rs,
+                          download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
+apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
+                          deps.rs (команды компонентов + фоновая проверка обновлений)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
-  state/                  контекст настроек
+  state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)

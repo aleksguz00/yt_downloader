@@ -22,6 +22,31 @@ pub enum Error {
 
     #[error("logging init failed: {0}")]
     Logging(String),
+
+    #[error("network error: {0}")]
+    Network(String),
+
+    #[error("checksum mismatch for {file}: expected {expected}, got {actual}")]
+    ChecksumMismatch {
+        file: String,
+        expected: String,
+        actual: String,
+    },
+
+    #[error("{0} is not available for this platform")]
+    UnsupportedPlatform(String),
+
+    #[error("archive error: {0}")]
+    Archive(String),
+
+    #[error("tool check failed: {0}")]
+    ToolFailed(String),
+
+    #[error("operation already in progress: {0}")]
+    Busy(String),
+
+    #[error("{0}")]
+    NotFound(String),
 }
 
 impl Error {
@@ -36,7 +61,13 @@ impl Error {
         match self {
             Self::Io { .. } => ErrorCode::Io,
             Self::InvalidSettings(_) => ErrorCode::InvalidSettings,
-            Self::Json(_) | Self::Logging(_) => ErrorCode::Internal,
+            Self::Network(_) => ErrorCode::Network,
+            Self::ChecksumMismatch { .. } => ErrorCode::Checksum,
+            Self::UnsupportedPlatform(_) => ErrorCode::UnsupportedPlatform,
+            Self::ToolFailed(_) => ErrorCode::ToolFailed,
+            Self::Busy(_) => ErrorCode::Busy,
+            Self::NotFound(_) => ErrorCode::NotFound,
+            Self::Json(_) | Self::Logging(_) | Self::Archive(_) => ErrorCode::Internal,
         }
     }
 }
@@ -48,6 +79,12 @@ impl Error {
 pub enum ErrorCode {
     Io,
     InvalidSettings,
+    Network,
+    Checksum,
+    UnsupportedPlatform,
+    ToolFailed,
+    Busy,
+    NotFound,
     Internal,
 }
 
@@ -67,6 +104,13 @@ impl ErrorPayload {
             code,
             message: message.into(),
         }
+    }
+}
+
+impl From<reqwest::Error> for Error {
+    fn from(err: reqwest::Error) -> Self {
+        // Без URL: в нём могут оказаться параметры, которые не нужно светить в логах.
+        Self::Network(err.without_url().to_string())
     }
 }
 

@@ -7,11 +7,14 @@ use std::sync::RwLock;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::deps::{Tool, ToolSource, UpdateChannel};
+use crate::fsutil::write_atomic;
 use crate::{Error, Result};
 
 pub const SETTINGS_FILE: &str = "settings.json";
 pub const MIN_PARALLEL: u8 = 1;
 pub const MAX_PARALLEL: u8 = 8;
+pub const MAX_CHECK_INTERVAL_HOURS: u32 = 24 * 7;
 
 /// Все настройки приложения.
 ///
@@ -24,6 +27,7 @@ pub struct Settings {
     pub language: Language,
     pub theme: Theme,
     pub downloads: DownloadSettings,
+    pub dependencies: DependencySettings,
 }
 
 impl Default for Settings {
@@ -32,6 +36,7 @@ impl Default for Settings {
             language: Language::System,
             theme: Theme::System,
             downloads: DownloadSettings::default(),
+            dependencies: DependencySettings::default(),
         }
     }
 }
@@ -105,6 +110,52 @@ pub enum FileExistsPolicy {
     Skip,
 }
 
+/// Внешние программы: откуда брать и как обновлять (UPD-1…UPD-3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct DependencySettings {
+    pub ytdlp_source: ToolSource,
+    pub ffmpeg_source: ToolSource,
+    pub deno_source: ToolSource,
+    pub ytdlp_channel: UpdateChannel,
+    /// Ставить обновления yt-dlp автоматически.
+    pub auto_update_ytdlp: bool,
+    /// Как часто проверять обновления, часы. 0 — только при запуске.
+    pub check_interval_hours: u32,
+}
+
+impl Default for DependencySettings {
+    fn default() -> Self {
+        Self {
+            ytdlp_source: ToolSource::Managed,
+            ffmpeg_source: ToolSource::Managed,
+            deno_source: ToolSource::Managed,
+            ytdlp_channel: UpdateChannel::Stable,
+            auto_update_ytdlp: true,
+            check_interval_hours: 12,
+        }
+    }
+}
+
+impl DependencySettings {
+    pub fn source(&self, tool: Tool) -> ToolSource {
+        match tool {
+            Tool::YtDlp => self.ytdlp_source,
+            Tool::Ffmpeg => self.ffmpeg_source,
+            Tool::Deno => self.deno_source,
+        }
+    }
+
+    /// Канал обновлений есть только у yt-dlp; остальные — всегда последний релиз.
+    pub fn channel(&self, tool: Tool) -> UpdateChannel {
+        match tool {
+            Tool::YtDlp => self.ytdlp_channel,
+            Tool::Ffmpeg | Tool::Deno => UpdateChannel::Stable,
+        }
+    }
+}
+
 impl Settings {
     /// Проверка настроек, пришедших из UI. Ошибка — если значение недопустимо.
     pub fn validate(&self) -> Result<()> {
@@ -126,6 +177,11 @@ impl Settings {
         if d.max_height == Some(0) {
             return Err(Error::InvalidSettings("maxHeight must be > 0".into()));
         }
+        if self.dependencies.check_interval_hours > MAX_CHECK_INTERVAL_HOURS {
+            return Err(Error::InvalidSettings(format!(
+                "checkIntervalHours must be <= {MAX_CHECK_INTERVAL_HOURS}"
+            )));
+        }
         Ok(())
     }
 
@@ -140,6 +196,8 @@ impl Settings {
         if d.max_height == Some(0) {
             d.max_height = None;
         }
+        let deps = &mut self.dependencies;
+        deps.check_interval_hours = deps.check_interval_hours.min(MAX_CHECK_INTERVAL_HOURS);
         self
     }
 }
@@ -211,15 +269,6 @@ impl SettingsStore {
         tracing::info!("settings saved");
         Ok(new)
     }
-}
-
-/// Запись через временный файл + rename: при сбое посреди записи
-/// старый файл остаётся целым.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, bytes).map_err(|e| Error::io(&tmp, e))?;
-    fs::rename(&tmp, path).map_err(|e| Error::io(path, e))?;
-    Ok(())
 }
 
 #[cfg(test)]

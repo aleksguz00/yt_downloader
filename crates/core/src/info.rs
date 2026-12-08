@@ -17,6 +17,8 @@ pub struct AppInfo {
     pub config_dir: PathBuf,
     pub settings_file: PathBuf,
     pub log_dir: PathBuf,
+    /// Каталог скачанных компонентов (yt-dlp, ffmpeg, Deno).
+    pub bin_dir: PathBuf,
     /// Системная папка «Загрузки» — используется, если папка по умолчанию не задана.
     pub system_downloads_dir: PathBuf,
 }
@@ -31,4 +33,6 @@ pub enum FolderKind {
     Downloads,
     Logs,
     Config,
+    /// Каталог компонентов (yt-dlp, ffmpeg, Deno).
+    Components,
 }

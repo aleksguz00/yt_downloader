@@ -11,7 +11,7 @@ use ytd_core::{ErrorCode, ErrorPayload, paths};
 
 use crate::state::AppState;
 
-type CmdResult<T> = Result<T, ErrorPayload>;
+pub type CmdResult<T> = Result<T, ErrorPayload>;
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Settings {
@@ -32,6 +32,7 @@ pub fn get_app_info(state: State<'_, AppState>) -> AppInfo {
         config_dir: state.config_dir.clone(),
         settings_file: state.settings.path().to_path_buf(),
         log_dir: state.log_dir.clone(),
+        bin_dir: state.deps.bin_dir().to_path_buf(),
         system_downloads_dir: paths::system_downloads_dir(),
     }
 }
@@ -45,6 +46,7 @@ pub fn open_folder(app: AppHandle, state: State<'_, AppState>, kind: FolderKind)
         }
         FolderKind::Logs => state.log_dir.clone(),
         FolderKind::Config => state.config_dir.clone(),
+        FolderKind::Components => state.deps.bin_dir().to_path_buf(),
     };
     std::fs::create_dir_all(&dir).map_err(|e| ytd_core::Error::io(&dir, e))?;
     app.opener()

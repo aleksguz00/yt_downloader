@@ -4,3 +4,4 @@ dist/
 **/src-tauri/gen/
 **/src-tauri/icons/
 *.md
+packages/shared/src/generated/

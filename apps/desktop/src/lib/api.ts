@@ -1,8 +1,17 @@
-// Единственное место, где интерфейс обращается к Rust через invoke().
-// Имена команд совпадают с функциями в src-tauri/src/commands.rs.
+// Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
+// Имена команд совпадают с функциями в src-tauri/src/commands.rs и deps.rs.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { AppInfo, ErrorPayload, FolderKind, Settings } from "@ytd/shared";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppInfo,
+  DepsOverview,
+  ErrorPayload,
+  FolderKind,
+  InstallProgress,
+  Settings,
+  Tool,
+} from "@ytd/shared";
 
 export type LogLevel = "error" | "warn" | "info" | "debug";
 
@@ -12,6 +21,20 @@ export const api = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   openFolder: (kind: FolderKind) => invoke<void>("open_folder", { kind }),
   log: (level: LogLevel, message: string) => invoke<void>("log_from_ui", { level, message }),
+
+  depsOverview: () => invoke<DepsOverview>("deps_overview"),
+  depsCheckUpdates: () => invoke<DepsOverview>("deps_check_updates"),
+  depsInstall: (tool: Tool) => invoke<DepsOverview>("deps_install", { tool }),
+  depsInstallMissing: () => invoke<DepsOverview>("deps_install_missing"),
+  depsRollback: (tool: Tool) => invoke<DepsOverview>("deps_rollback", { tool }),
+};
+
+/** События из Rust (src-tauri/src/deps.rs). Возвращают функцию отписки. */
+export const events = {
+  onDepsProgress: (cb: (p: InstallProgress) => void): Promise<UnlistenFn> =>
+    listen<InstallProgress>("deps:progress", (e) => cb(e.payload)),
+  onDepsChanged: (cb: (o: DepsOverview) => void): Promise<UnlistenFn> =>
+    listen<DepsOverview>("deps:changed", (e) => cb(e.payload)),
 };
 
 /** Ошибки команд приходят из Rust в виде ErrorPayload { code, message }. */
