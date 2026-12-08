@@ -1,0 +1,84 @@
+# ── Node / pnpm ─────────────────────────────────────────
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+# lock-файлы (pnpm-lock.yaml, Cargo.lock) НЕ игнорируем — их коммитим
+
+# ── Сборка фронтенда (Vite) ─────────────────────────────
+dist/
+dist-ssr/
+build/
+.vite/
+coverage/
+*.local
+
+# ── Rust / Cargo ────────────────────────────────────────
+target/
+**/*.rs.bk
+*.pdb
+
+# ── Tauri ───────────────────────────────────────────────
+# сгенерированные схемы capabilities (пересоздаются при сборке)
+**/src-tauri/gen/schemas/
+# бинарники зависимостей, если положены рядом для разработки
+**/src-tauri/binaries/
+
+# ── Внешние зависимости приложения (yt-dlp, ffmpeg, deno) ─
+# никогда не коммитим исполняемые файлы
+/bin/
+yt-dlp
+yt-dlp.exe
+yt-dlp_linux*
+ffmpeg
+ffmpeg.exe
+ffprobe
+ffprobe.exe
+deno
+deno.exe
+
+# ── Браузерное расширение ───────────────────────────────
+web-ext-artifacts/
+*.xpi
+*.crx
+*.zip
+# приватный ключ подписи расширения — секрет
+*.pem
+
+# ── Секреты и данные пользователя ───────────────────────
+.env
+.env.*
+!.env.example
+cookies.txt
+*cookies*.txt
+*.sqlite
+*.sqlite3
+*.db
+
+# ── Тестовые загрузки и временные файлы ─────────────────
+downloads/
+tmp/
+*.part
+*.ytdl
+*.log
+logs/
+
+# ── Редакторы и IDE ─────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ── ОС ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Локальные настройки ИИ-агентов ──────────────────────
+.claude/settings.local.json
