@@ -37,9 +37,12 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(90);
 /// предсказуемым), без цветов, пути к ffmpeg и Deno.
 fn command(paths: &ToolPaths) -> tokio::process::Command {
     let mut cmd = process::command(&paths.ytdlp);
-    // На Windows без этого Python пишет в pipe в кодировке системы (cp1251) — кракозябры.
+    // То же для самого Python (на случай вывода мимо механизмов yt-dlp).
     cmd.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
     cmd.args(["--ignore-config", "--no-playlist", "--color", "never"]);
+    // Весь вывод — в UTF-8. Собранный yt-dlp на Windows иначе пишет в pipe в кодировке
+    // системы (cp1251) и кириллица в сообщениях превращается в «�».
+    cmd.args(["--encoding", "utf-8"]);
     if let Some(cache) = &paths.cache_dir {
         cmd.arg("--cache-dir").arg(cache);
     }
@@ -420,10 +423,12 @@ pub async fn download(
         message: e.to_string(),
     })?;
     if status.success() {
-        return Ok(final_path.unwrap_or_else(|| {
-            spec.dir
-                .join(format!("{}.{}", spec.base_name, spec.options.final_ext()))
-        }));
+        // Путь заранее известен (имя и расширение выбирает приложение); путь из вывода
+        // yt-dlp точнее, но берём его, только если такой файл действительно есть.
+        let expected = spec
+            .dir
+            .join(format!("{}.{}", spec.base_name, spec.options.final_ext()));
+        return Ok(final_path.filter(|p| p.is_file()).unwrap_or(expected));
     }
     let message = last_error
         .or_else(|| stderr_tail.last().map(|l| l.trim().to_owned()))

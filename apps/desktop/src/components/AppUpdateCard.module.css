@@ -1,0 +1,59 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.button {
+  justify-content: center;
+}
+
+.buttonIcon {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* Узкое окно: только кнопка-иконка (подсказка — в title). */
+@media (max-width: 760px) {
+  .card {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .head,
+  .text {
+    display: none;
+  }
+
+  .button {
+    width: 100%;
+    padding: 0;
+  }
+
+  .buttonIcon {
+    display: block;
+  }
+}

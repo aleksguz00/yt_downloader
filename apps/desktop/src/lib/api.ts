@@ -1,10 +1,12 @@
 // Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
-// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs и jobs.rs.
+// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs и app_update.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppInfo,
+  AppUpdate,
+  AppUpdateProgress,
   DepsOverview,
   DownloadRequest,
   ErrorPayload,
@@ -42,9 +44,15 @@ export const api = {
   jobsOpen: (id: number) => invoke<void>("jobs_open", { id }),
   /** Показать скачанный файл в файловом менеджере. */
   jobsReveal: (id: number) => invoke<void>("jobs_reveal", { id }),
+
+  /** Найденное ранее обновление приложения (без запроса в сеть). */
+  appUpdateStatus: () => invoke<AppUpdate | null>("app_update_status"),
+  appUpdateCheck: () => invoke<AppUpdate | null>("app_update_check"),
+  /** Скачать, установить и перезапустить (или открыть страницу релиза для deb/rpm/pacman). */
+  appUpdateInstall: () => invoke<void>("app_update_install"),
 };
 
-/** События из Rust (src-tauri/src/deps.rs, jobs.rs). Возвращают функцию отписки. */
+/** События из Rust (src-tauri/src/deps.rs, jobs.rs, app_update.rs). Возвращают функцию отписки. */
 export const events = {
   onDepsProgress: (cb: (p: InstallProgress) => void): Promise<UnlistenFn> =>
     listen<InstallProgress>("deps:progress", (e) => cb(e.payload)),
@@ -56,6 +64,10 @@ export const events = {
   /** Изменился состав очереди. */
   onJobsList: (cb: (jobs: Job[]) => void): Promise<UnlistenFn> =>
     listen<Job[]>("jobs:list", (e) => cb(e.payload)),
+  onAppUpdateAvailable: (cb: (u: AppUpdate) => void): Promise<UnlistenFn> =>
+    listen<AppUpdate>("app-update:available", (e) => cb(e.payload)),
+  onAppUpdateProgress: (cb: (p: AppUpdateProgress) => void): Promise<UnlistenFn> =>
+    listen<AppUpdateProgress>("app-update:progress", (e) => cb(e.payload)),
 };
 
 /** Ошибки команд приходят из Rust в виде ErrorPayload { code, message }. */

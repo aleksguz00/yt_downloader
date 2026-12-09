@@ -36,3 +36,30 @@ pub enum FolderKind {
     /// Каталог компонентов (yt-dlp, ffmpeg, Deno).
     Components,
 }
+
+/// Вышла новая версия приложения (UPD-6).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppUpdate {
+    pub version: String,
+    pub current_version: String,
+    /// Описание релиза с GitHub (Markdown).
+    pub notes: Option<String>,
+    /// Дата релиза, `YYYY-MM-DD`.
+    pub date: Option<String>,
+    /// Можно обновиться прямо из приложения: Windows-установщик или AppImage.
+    /// Пакеты deb/rpm/pacman обновляются менеджером пакетов — им даём ссылку на релиз.
+    pub can_install: bool,
+}
+
+/// Прогресс скачивания обновления приложения.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppUpdateProgress {
+    #[ts(type = "number")]
+    pub downloaded: u64,
+    #[ts(type = "number | null")]
+    pub total: Option<u64>,
+}

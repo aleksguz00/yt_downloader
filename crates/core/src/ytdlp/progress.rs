@@ -5,7 +5,9 @@
 //!   будет файл и их размеры (для общего прогресса, а не по каждой дорожке);
 //! - stdout `[ytd:dl] {json}` — прогресс текущей дорожки;
 //! - stderr `[ytd:pp] {json}` — этапы постобработки (склейка, конвертация);
-//! - stdout `[ytd:file] /путь/к/файлу` — итоговый путь.
+//! - stdout `[ytd:file] "/путь/к/файлу"` — итоговый путь строкой JSON: yt-dlp кодирует
+//!   не-ASCII символы как `\uXXXX`, и путь не портится, даже если Windows отдаёт вывод
+//!   в кодировке системы (cp1251), а не в UTF-8.
 
 use serde::Deserialize;
 
@@ -19,7 +21,7 @@ pub const PROGRESS_ARGS: &[&str] = &[
     "--print",
     "before_dl:[ytd:start] %(format_id)s|%(requested_formats.:.format_id)j|%(requested_formats.:.filesize,filesize_approx)j|%(filesize,filesize_approx)j",
     "--print",
-    "after_move:[ytd:file] %(filepath)s",
+    "after_move:[ytd:file] %(filepath)j",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -75,7 +77,8 @@ pub fn parse_line(line: &str) -> Line {
         return parse_start(rest);
     }
     if let Some(path) = line.strip_prefix("[ytd:file] ") {
-        return Line::File(path.to_owned());
+        let path = path.trim_end();
+        return Line::File(serde_json::from_str(path).unwrap_or_else(|_| path.to_owned()));
     }
     if let Some(msg) = line.strip_prefix("ERROR: ") {
         return Line::Error(msg.to_owned());
@@ -212,8 +215,17 @@ mod tests {
             Line::Other
         );
         assert_eq!(
-            parse_line("[ytd:file] /tmp/dl/BBB.mp4"),
+            parse_line(r#"[ytd:file] "/tmp/dl/BBB.mp4""#),
             Line::File("/tmp/dl/BBB.mp4".into())
+        );
+        // Как печатает yt-dlp: кириллица экранирована, обратные слеши Windows — тоже.
+        assert_eq!(
+            // `\r` в конце — перевод строки Windows.
+            parse_line(concat!(
+                r#"[ytd:file] "C:\\\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0438\\\u0422\u0435\u0441\u0442.mp4""#,
+                "\r"
+            )),
+            Line::File(r"C:\Загрузки\Тест.mp4".into())
         );
         assert_eq!(
             parse_line("ERROR: [youtube] x: This video is unavailable"),

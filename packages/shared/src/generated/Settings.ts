@@ -10,4 +10,8 @@ import type { Theme } from "./Theme";
  * `#[serde(default)]` на структурах: если в файле нет поля (старая версия
  * приложения), берётся значение по умолчанию — файл не «ломается» при обновлениях.
  */
-export type Settings = { language: Language, theme: Theme, downloads: DownloadSettings, dependencies: DependencySettings, };
+export type Settings = { language: Language, theme: Theme, downloads: DownloadSettings, dependencies: DependencySettings, 
+/**
+ * Проверять при запуске, не вышла ли новая версия приложения (UPD-6).
+ */
+checkAppUpdates: boolean, };

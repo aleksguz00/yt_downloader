@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "gen:types": "cargo test -p ytd-core --lib export_bindings"
+    "gen:types": "cargo test -p ytd-core --lib export_bindings",
+    "version:set": "node scripts/set-version.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

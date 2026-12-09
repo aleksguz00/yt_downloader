@@ -45,6 +45,7 @@
 | `pnpm typecheck` | проверка типов TypeScript во всех пакетах |
 | `pnpm test` | тесты фронтенда (Vitest) |
 | `pnpm gen:types` | сгенерировать TS-типы из Rust (`ts-rs`) в `packages/shared/src/generated` |
+| `pnpm version:set X.Y.Z` | поменять версию приложения везде (источник — `Cargo.toml` `[workspace.package]`) |
 | `cargo test --workspace` | тесты Rust (заодно перегенерирует TS-типы) |
 | `cargo test -p ytd-core -- --ignored --nocapture` | настоящая установка компонентов с GitHub во временную папку (~190 МБ трафика) |
 | `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением; Linux и Windows) |
@@ -53,7 +54,8 @@
 
 CI (`.github/workflows/ci.yml`) на каждый пуш в `main` гоняет проверки на Linux и Windows.
 Установщики собирает `.github/workflows/release.yml` — вручную (Actions → Run workflow) или по тегу `v*`
-(+ черновик релиза на GitHub).
+(+ черновик релиза с подписанными обновлениями и `latest.json`). Как выпускать версию — README,
+«Выпуск новой версии»; устройство автообновления — ADR 0002.
 
 Уровень логов: переменная `YTD_LOG` (например `YTD_LOG=debug pnpm dev`).
 
@@ -80,14 +82,17 @@ crates/core/src/          ядро (без Tauri)
                           download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
 apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
                           deps.rs (команды компонентов + фоновая проверка обновлений),
-                          jobs.rs (предпросмотр ссылки, команды очереди, события jobs:*)
+                          jobs.rs (предпросмотр ссылки, команды очереди, события jobs:*),
+                          app_update.rs (обновление самого приложения, события app-update:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
   state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
-                          очередь загрузок (JobsProvider)
+                          очередь загрузок (JobsProvider), черновик «Ссылок» (LinksProvider),
+                          обновление приложения (AppUpdateProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)
+scripts/                  вспомогательные скрипты (set-version.mjs)
 ```
 
 ### Как добавить команду Rust → UI

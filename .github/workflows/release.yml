@@ -1,9 +1,13 @@
 # Сборка установщиков для Linux и Windows.
 #
 # - Вручную: GitHub → Actions → «Release builds» → Run workflow (можно выбрать ветку).
-#   Установщики появятся в «Artifacts» внизу страницы запуска.
-# - По тегу версии (git tag v0.1.0 && git push origin v0.1.0): то же самое + черновик релиза
-#   на GitHub с приложенными файлами (публикуется вручную после проверки).
+#   Установщики появятся в «Artifacts» внизу страницы запуска. Релиз не создаётся.
+# - По тегу версии (pnpm version:set 0.2.0 → коммит → git tag v0.2.0 → git push origin v0.2.0):
+#   черновик релиза на GitHub с установщиками, их подписями и latest.json. Пока черновик
+#   не опубликован, приложения его не видят; после «Publish» — предлагают обновиться (UPD-6).
+#
+# Подпись обновлений — секреты репозитория TAURI_SIGNING_PRIVATE_KEY и
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD; публичный ключ — в tauri.conf.json (plugins.updater).
 
 name: Release builds
 
@@ -20,8 +24,45 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  create-release:
+    name: Create draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.create.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the app version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Тег $GITHUB_REF_NAME не совпадает с версией $version в Cargo.toml (pnpm version:set)"
+            exit 1
+          fi
+      - id: create
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = context.ref.replace("refs/tags/", "");
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: tag,
+              name: `YT Downloader ${tag}`,
+              draft: true,
+              generate_release_notes: true,
+            });
+            return data.id;
+
   build:
     name: Build (${{ matrix.name }})
+    needs: create-release
+    # При ручном запуске create-release пропускается — собираем всё равно.
+    if: ${{ !failure() && !cancelled() }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -55,34 +96,23 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      # Собирает установщики, подписывает их для автообновления; по тегу — загружает
+      # в черновик релиза вместе с latest.json (общим для обеих платформ).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          # Подписанные файлы обновлений — только здесь: локальный `pnpm build` работает без ключа.
+          args: --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          updaterJsonPreferNsis: true
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
-
-  release:
-    name: Draft GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          generate_release_notes: true
-          # Артефакты сохраняют подпапки (nsis/, msi/, deb/…).
-          files: |
-            dist/**/*.exe
-            dist/**/*.msi
-            dist/**/*.deb
-            dist/**/*.rpm
-            dist/**/*.AppImage

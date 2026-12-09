@@ -13,6 +13,7 @@ import { NavLink, Outlet } from "react-router";
 import type ru from "../i18n/locales/ru.json";
 import { useDeps } from "../state/deps-context";
 import { useJobs } from "../state/jobs-context";
+import { AppUpdateCard } from "./AppUpdateCard";
 import styles from "./Layout.module.css";
 import { SetupDialog } from "./SetupDialog";
 
@@ -52,7 +53,10 @@ export function Layout() {
           <span className={styles.brandText}>YT Downloader</span>
         </div>
         <NavList entries={mainNav} />
-        <NavList entries={bottomNav} />
+        <div className={styles.bottom}>
+          <AppUpdateCard />
+          <NavList entries={bottomNav} />
+        </div>
       </nav>
       <main className={styles.content}>
         <Outlet />

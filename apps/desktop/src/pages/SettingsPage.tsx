@@ -9,7 +9,7 @@ import type {
   Settings,
   Theme,
 } from "@ytd/shared";
-import { FolderOpen, RotateCcw } from "lucide-react";
+import { FolderOpen, RefreshCw, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +18,7 @@ import { Segmented } from "../components/Segmented";
 import { api, describeError, isErrorPayload } from "../lib/api";
 import { log } from "../lib/logger";
 import { AUDIO_FORMAT_LABEL, AUDIO_FORMATS, CODECS, CONTAINERS } from "../lib/options";
+import { useAppUpdate } from "../state/app-update-context";
 import { useSettings } from "../state/settings-context";
 import styles from "./SettingsPage.module.css";
 
@@ -210,7 +211,17 @@ export function SettingsPage() {
       </Section>
 
       <Section title={t("settings.about")}>
-        <Row label={t("settings.version")}>{appInfo.version}</Row>
+        <Row label={t("settings.version")}>
+          <AppVersion version={appInfo.version} />
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={settings.checkAppUpdates}
+              onChange={(e) => save((s) => ({ ...s, checkAppUpdates: e.target.checked }))}
+            />
+            {t("appUpdate.autoCheck")}
+          </label>
+        </Row>
         <Row label={t("settings.platform")}>
           {appInfo.os} · {appInfo.arch}
         </Row>
@@ -247,6 +258,36 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
         {hint && <small>{hint}</small>}
       </div>
       <div className={styles.control}>{children}</div>
+    </div>
+  );
+}
+
+/** Версия + «Проверить обновления» (UPD-6). Само обновление — в карточке бокового меню. */
+function AppVersion({ version }: { version: string }) {
+  const { t } = useTranslation();
+  const { update, checking, error, check } = useAppUpdate();
+  const [checked, setChecked] = useState(false);
+
+  const onCheck = () => {
+    setChecked(false);
+    check()
+      .then(() => setChecked(true))
+      .catch(() => undefined); // текст ошибки — в error
+  };
+
+  let status: string | null = null;
+  if (update) status = t("appUpdate.available", { version: update.version });
+  else if (checked) status = t("appUpdate.upToDate");
+
+  return (
+    <div className={styles.versionRow}>
+      <span>{version}</span>
+      <button type="button" onClick={onCheck} disabled={checking}>
+        <RefreshCw size={16} className={checking ? styles.spin : undefined} />
+        {checking ? t("appUpdate.checking") : t("appUpdate.checkNow")}
+      </button>
+      {status && <span className={styles.muted}>{status}</span>}
+      {error && <span className={styles.errorText}>{error}</span>}
     </div>
   );
 }

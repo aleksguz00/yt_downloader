@@ -28,6 +28,8 @@ pub struct Settings {
     pub theme: Theme,
     pub downloads: DownloadSettings,
     pub dependencies: DependencySettings,
+    /// Проверять при запуске, не вышла ли новая версия приложения (UPD-6).
+    pub check_app_updates: bool,
 }
 
 impl Default for Settings {
@@ -37,6 +39,7 @@ impl Default for Settings {
             theme: Theme::System,
             downloads: DownloadSettings::default(),
             dependencies: DependencySettings::default(),
+            check_app_updates: true,
         }
     }
 }

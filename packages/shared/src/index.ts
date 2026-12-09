@@ -2,6 +2,8 @@
 // командой `pnpm gen:types`. Руками их не править — изменения затрутся.
 
 export type { AppInfo } from "./generated/AppInfo";
+export type { AppUpdateProgress } from "./generated/AppUpdateProgress";
+export type { AppUpdate } from "./generated/AppUpdate";
 export type { AudioCodec } from "./generated/AudioCodec";
 export type { AudioFormat } from "./generated/AudioFormat";
 export type { AudioTrack } from "./generated/AudioTrack";

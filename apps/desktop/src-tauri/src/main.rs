@@ -1,6 +1,7 @@
 // В релизной сборке на Windows не открывать рядом с окном консоль.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_update;
 mod commands;
 mod deps;
 mod jobs;
@@ -23,6 +24,8 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update::AppUpdateState::default())
         .setup(|app| {
             let paths = app.path();
             let config_dir = paths.app_config_dir()?;
@@ -56,6 +59,7 @@ fn main() {
                 cache_dir: paths.app_cache_dir()?.join("yt-dlp"),
             });
             deps::spawn_background_checks(app.handle().clone());
+            app_update::spawn_background_checks(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -69,6 +73,9 @@ fn main() {
             deps::deps_install,
             deps::deps_install_missing,
             deps::deps_rollback,
+            app_update::app_update_status,
+            app_update::app_update_check,
+            app_update::app_update_install,
             jobs::probe_url,
             jobs::jobs_list,
             jobs::jobs_add,

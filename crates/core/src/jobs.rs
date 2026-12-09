@@ -684,13 +684,19 @@ mod tests {
         assert_eq!(a.output_path.unwrap(), dir.path().join("Test.mp4"));
         assert_eq!(b.output_path.unwrap(), dir.path().join("Test (1).mp4"));
 
-        // Аудио в mp3.
+        // Аудио в mp3; кириллица и спецсимволы в имени и в папке (на Windows путь
+        // из вывода yt-dlp раньше портился — кодировка консоли).
         let mut audio = request(url);
         audio.options.mode = DownloadMode::AudioOnly;
+        audio.title = Some("Тест: «кириллица» 100%?".into());
+        let cyr_dir = dir.path().join("Папка загрузок");
+        audio.output_dir = Some(cyr_dir.clone());
         let c = queue.add(audio).unwrap();
         let c = wait_until(&queue, c.id, |s| !s.is_active()).await;
         assert_eq!(c.status, JobStatus::Done, "{:?}", c.error);
-        assert_eq!(c.output_path.unwrap(), dir.path().join("Test.mp3"));
+        let path = c.output_path.unwrap();
+        assert_eq!(path, cyr_dir.join("Тест- «кириллица» 100%.mp3"));
+        assert!(path.is_file(), "{path:?} must exist");
 
         // Отмена большого видео во время скачивания: процесс завершён, мусора нет.
         let mut big = request("https://www.youtube.com/watch?v=aqz-KE-bpKQ");

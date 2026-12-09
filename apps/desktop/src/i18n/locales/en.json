@@ -234,5 +234,16 @@
     "ffmpegMissing": "ffmpeg not found — install it in Components",
     "toolsMissing": "Required components are not installed — open Components",
     "unknown": "Could not download the video"
+  },
+  "appUpdate": {
+    "available": "Version {{version}} is available",
+    "install": "Update",
+    "download": "Download from GitHub",
+    "installing": "Downloading the update…",
+    "checkNow": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "You have the latest version",
+    "autoCheck": "Check for app updates automatically",
+    "waitDownloads": "The app can be updated once downloads finish"
   }
 }

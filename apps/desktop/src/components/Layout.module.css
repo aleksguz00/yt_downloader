@@ -42,8 +42,11 @@
   gap: 2px;
 }
 
-/* Настройки прижаты к низу боковой панели */
-.navList:last-child {
+/* Обновление, «Компоненты» и «Настройки» прижаты к низу боковой панели */
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: auto;
 }
 
