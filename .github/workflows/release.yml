@@ -65,6 +65,11 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
+      # По очереди, а не параллельно: обе сборки дописывают свою платформу в общий latest.json
+      # (tauri-action скачивает его из релиза, удаляет и загружает заново). Если сборки
+      # заканчиваются одновременно, одна удаляет файл, пока другая его обновляет, — ошибка
+      # «Not Found … update-a-release-asset» и latest.json без одной из платформ.
+      max-parallel: 1
       matrix:
         include:
           - name: windows
