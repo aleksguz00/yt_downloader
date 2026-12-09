@@ -3,12 +3,14 @@
 
 mod commands;
 mod deps;
+mod jobs;
 mod state;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{Manager, RunEvent};
 use ytd_core::deps::DependencyManager;
+use ytd_core::jobs::DownloadQueue;
 use ytd_core::logging::{self, LogGuard};
 use ytd_core::settings::SettingsStore;
 
@@ -41,11 +43,17 @@ fn main() {
 
             let settings = SettingsStore::open(&config_dir)?;
             let deps = DependencyManager::new(paths.app_local_data_dir()?.join("bin"))?;
+            let queue = DownloadQueue::new(
+                Arc::new(jobs::TauriJobEnv(app.handle().clone())),
+                tauri::async_runtime::handle().inner().clone(),
+            );
             app.manage(AppState {
                 settings,
                 deps,
+                queue,
                 config_dir,
                 log_dir,
+                cache_dir: paths.app_cache_dir()?.join("yt-dlp"),
             });
             deps::spawn_background_checks(app.handle().clone());
             Ok(())
@@ -61,6 +69,15 @@ fn main() {
             deps::deps_install,
             deps::deps_install_missing,
             deps::deps_rollback,
+            jobs::probe_url,
+            jobs::jobs_list,
+            jobs::jobs_add,
+            jobs::jobs_cancel,
+            jobs::jobs_retry,
+            jobs::jobs_remove,
+            jobs::jobs_clear_finished,
+            jobs::jobs_open,
+            jobs::jobs_reveal,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Tauri application");
@@ -68,6 +85,10 @@ fn main() {
     app.run(|app, event| {
         if let RunEvent::Exit = event {
             tracing::info!("app exiting");
+            // Иначе yt-dlp и ffmpeg продолжили бы качать после закрытия окна.
+            if let Some(state) = app.try_state::<AppState>() {
+                state.queue.kill_all();
+            }
             if let Some(slot) = app.try_state::<LogGuardSlot>() {
                 drop(slot.0.lock().ok().and_then(|mut g| g.take()));
             }

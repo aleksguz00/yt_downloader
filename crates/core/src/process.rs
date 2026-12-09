@@ -14,12 +14,36 @@ use crate::{Error, Result};
 pub fn command(program: &Path) -> Command {
     let mut cmd = Command::new(program);
     cmd.stdin(Stdio::null()).kill_on_drop(true);
+    // Своя группа процессов: при отмене можно завершить и дочерние (ffmpeg) — см. kill_tree.
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Завершает процесс вместе с его дочерними (yt-dlp запускает ffmpeg для склейки).
+pub fn kill_tree(pid: u32) {
+    #[cfg(unix)]
+    {
+        let Ok(pgid) = i32::try_from(pid) else { return };
+        // SAFETY: kill() только отправляет сигнал; отрицательный pid = вся группа,
+        // созданная process_group(0) в `command`.
+        unsafe {
+            libc::kill(-pgid, libc::SIGKILL);
+        }
+    }
     #[cfg(windows)]
     {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
     }
-    cmd
 }
 
 /// Запускает программу и возвращает её stdout. Ошибка — если программа не запустилась,

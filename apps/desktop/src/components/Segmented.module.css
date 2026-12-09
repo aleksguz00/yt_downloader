@@ -1,0 +1,18 @@
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--bg-hover);
+}
+
+.segmented button {
+  border: none;
+  background: transparent;
+}
+
+.segmented .active {
+  background: var(--bg-elevated);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  font-weight: 600;
+}

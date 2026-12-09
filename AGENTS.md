@@ -47,6 +47,7 @@
 | `pnpm gen:types` | сгенерировать TS-типы из Rust (`ts-rs`) в `packages/shared/src/generated` |
 | `cargo test --workspace` | тесты Rust (заодно перегенерирует TS-типы) |
 | `cargo test -p ytd-core -- --ignored --nocapture` | настоящая установка компонентов с GitHub во временную папку (~190 МБ трафика) |
+| `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
 | `cargo fmt --all` | форматирование Rust |
 
@@ -67,13 +68,19 @@ crates/core/src/          ядро (без Tauri)
   process.rs              запуск внешних программ (без shell, без окна консоли на Windows)
   http.rs                 общий HTTP-клиент (reqwest + rustls/ring)
   fsutil.rs               атомарная запись, безопасный join путей из архивов
+  naming.rs               санитизация имён файлов (Windows/Linux), «Имя (1)»
+  ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (probe, download), format.rs
+                          (аргументы выбора формата), progress.rs (разбор прогресса), errors.rs
+  jobs.rs                 очередь загрузок DownloadQueue; JobEnv — связь с приложением
   deps/                   менеджер yt-dlp/ffmpeg/Deno: platform.rs (что качать), github.rs,
                           download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
 apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
-                          deps.rs (команды компонентов + фоновая проверка обновлений)
+                          deps.rs (команды компонентов + фоновая проверка обновлений),
+                          jobs.rs (предпросмотр ссылки, команды очереди, события jobs:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
-  state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider)
+  state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
+                          очередь загрузок (JobsProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)

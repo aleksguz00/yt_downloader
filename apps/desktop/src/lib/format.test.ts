@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBytes, formatRelative } from "./format";
+import { formatBytes, formatCount, formatDate, formatDuration, formatRelative } from "./format";
 
 describe("formatBytes", () => {
   it("formats with locale units", () => {
@@ -17,5 +17,23 @@ describe("formatRelative", () => {
     expect(formatRelative(now / 1000 - 10, "en", now)).toBe("now");
     expect(formatRelative(now / 1000 - 300, "en", now)).toBe("5 minutes ago");
     expect(formatRelative(now / 1000 - 7200, "ru", now)).toBe("2 часа назад");
+  });
+});
+
+describe("formatDuration", () => {
+  it("uses m:ss and h:mm:ss", () => {
+    expect(formatDuration(0)).toBe("0:00");
+    expect(formatDuration(65)).toBe("1:05");
+    expect(formatDuration(18.6)).toBe("0:19");
+    expect(formatDuration(3725)).toBe("1:02:05");
+  });
+});
+
+describe("formatCount / formatDate", () => {
+  it("formats compactly and by locale", () => {
+    expect(formatCount(1_234_567, "en")).toBe("1.2M");
+    expect(formatCount(950, "ru")).toBe("950");
+    expect(formatDate("2014-04-23", "en")).toBe("Apr 23, 2014");
+    expect(formatDate("bad", "en")).toBe("bad");
   });
 });

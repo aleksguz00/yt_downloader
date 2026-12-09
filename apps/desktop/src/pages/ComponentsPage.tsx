@@ -10,6 +10,7 @@ import { SOURCE_KEY, TOOL_NAME } from "../lib/deps";
 import { formatBytes, formatRelative } from "../lib/format";
 import { useErrorText } from "../lib/useErrorText";
 import { useDeps } from "../state/deps-context";
+import { useJobs } from "../state/jobs-context";
 import { useSettings } from "../state/settings-context";
 import styles from "./ComponentsPage.module.css";
 
@@ -89,6 +90,8 @@ function ToolCard({ status }: { status: ToolStatus }) {
   const { t, i18n } = useTranslation();
   const { settings, updateSettings } = useSettings();
   const { progress, busy, install, rollback } = useDeps();
+  // Во время загрузок файлы компонентов заняты (на Windows их не заменить).
+  const locked = useJobs().activeCount > 0;
   const errorText = useErrorText();
   const [actionError, setActionError] = useState<string | null>(null);
   const { tool } = status;
@@ -237,10 +240,18 @@ function ToolCard({ status }: { status: ToolStatus }) {
         </p>
       )}
 
+      {managed && !working && locked && (
+        <p className={styles.muted}>{t("components.lockedByDownloads")}</p>
+      )}
       {managed && !working && (
         <div className={styles.actions}>
           {!status.installed && (
-            <button type="button" data-variant="primary" onClick={() => act(() => install(tool))}>
+            <button
+              type="button"
+              data-variant="primary"
+              disabled={locked}
+              onClick={() => act(() => install(tool))}
+            >
               {status.latestSize
                 ? t("components.installSize", {
                     size: formatBytes(status.latestSize, i18n.language),
@@ -249,17 +260,22 @@ function ToolCard({ status }: { status: ToolStatus }) {
             </button>
           )}
           {status.installed && (status.updateAvailable || newerBuild) && (
-            <button type="button" data-variant="primary" onClick={() => act(() => install(tool))}>
+            <button
+              type="button"
+              data-variant="primary"
+              disabled={locked}
+              onClick={() => act(() => install(tool))}
+            >
               {t("components.update", { version: status.latestVersion })}
             </button>
           )}
           {status.installed && !status.updateAvailable && !newerBuild && (
-            <button type="button" onClick={() => act(() => install(tool))}>
+            <button type="button" disabled={locked} onClick={() => act(() => install(tool))}>
               {t("components.reinstall")}
             </button>
           )}
           {status.previousVersion && (
-            <button type="button" onClick={() => act(() => rollback(tool))}>
+            <button type="button" disabled={locked} onClick={() => act(() => rollback(tool))}>
               {t("components.rollback", { version: status.previousVersion })}
             </button>
           )}

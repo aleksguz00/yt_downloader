@@ -12,6 +12,7 @@ import { NavLink, Outlet } from "react-router";
 
 import type ru from "../i18n/locales/ru.json";
 import { useDeps } from "../state/deps-context";
+import { useJobs } from "../state/jobs-context";
 import styles from "./Layout.module.css";
 import { SetupDialog } from "./SetupDialog";
 
@@ -23,18 +24,20 @@ interface NavEntry {
   icon: LucideIcon;
   /** Показать точку-индикатор «требует внимания». */
   attention?: boolean;
+  /** Число справа (активные загрузки); 0 — не показывать. */
+  badge?: number;
 }
-
-const MAIN_NAV: NavEntry[] = [
-  { to: "/search", navKey: "search", icon: Search },
-  { to: "/links", navKey: "links", icon: Link2 },
-  { to: "/queue", navKey: "queue", icon: Download },
-  { to: "/account", navKey: "account", icon: CircleUser },
-];
 
 /** Каркас окна: боковая навигация слева, текущий экран справа. */
 export function Layout() {
   const { needsAttention } = useDeps();
+  const { activeCount } = useJobs();
+  const mainNav: NavEntry[] = [
+    { to: "/search", navKey: "search", icon: Search },
+    { to: "/links", navKey: "links", icon: Link2 },
+    { to: "/queue", navKey: "queue", icon: Download, badge: activeCount },
+    { to: "/account", navKey: "account", icon: CircleUser },
+  ];
   const bottomNav: NavEntry[] = [
     { to: "/components", navKey: "components", icon: Package, attention: needsAttention },
     { to: "/settings", navKey: "settings", icon: Settings },
@@ -46,9 +49,9 @@ export function Layout() {
           <span className={styles.logo} aria-hidden>
             <Download size={16} strokeWidth={2.5} />
           </span>
-          YT Downloader
+          <span className={styles.brandText}>YT Downloader</span>
         </div>
-        <NavList entries={MAIN_NAV} />
+        <NavList entries={mainNav} />
         <NavList entries={bottomNav} />
       </nav>
       <main className={styles.content}>
@@ -63,17 +66,19 @@ function NavList({ entries }: { entries: NavEntry[] }) {
   const { t } = useTranslation();
   return (
     <ul className={styles.navList}>
-      {entries.map(({ to, navKey, icon: Icon, attention }) => (
+      {entries.map(({ to, navKey, icon: Icon, attention, badge }) => (
         <li key={to}>
           <NavLink
             to={to}
+            title={t(`nav.${navKey}`)}
             className={({ isActive }) =>
               isActive ? `${styles.link} ${styles.active}` : styles.link
             }
           >
             <Icon size={20} />
-            <span>{t(`nav.${navKey}`)}</span>
+            <span className={styles.text}>{t(`nav.${navKey}`)}</span>
             {attention && <span className={styles.dot} aria-label="!" />}
+            {!!badge && <span className={styles.badge}>{badge}</span>}
           </NavLink>
         </li>
       ))}

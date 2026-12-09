@@ -12,7 +12,8 @@ export interface DepsContextValue {
   needsAttention: boolean;
   setupDismissed: boolean;
   dismissSetup: () => void;
-  checkUpdates: () => Promise<void>;
+  /** Узнать последние версии; возвращает свежее состояние. */
+  checkUpdates: () => Promise<DepsOverview>;
   install: (tool: Tool) => Promise<void>;
   installMissing: () => Promise<void>;
   rollback: (tool: Tool) => Promise<void>;

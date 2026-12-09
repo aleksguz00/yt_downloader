@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { installGlobalErrorLogging } from "./lib/logger";
 import { DepsProvider } from "./state/DepsProvider";
+import { JobsProvider } from "./state/JobsProvider";
+import { LinksProvider } from "./state/LinksProvider";
 import { SettingsProvider } from "./state/SettingsProvider";
 
 installGlobalErrorLogging();
@@ -18,7 +20,11 @@ createRoot(root).render(
   <StrictMode>
     <SettingsProvider>
       <DepsProvider>
-        <App />
+        <JobsProvider>
+          <LinksProvider>
+            <App />
+          </LinksProvider>
+        </JobsProvider>
       </DepsProvider>
     </SettingsProvider>
   </StrictMode>,

@@ -1,12 +1,23 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import type { DownloadMode, FileExistsPolicy, Language, Settings, Theme } from "@ytd/shared";
+import type {
+  AudioFormat,
+  CodecPreference,
+  Container,
+  DownloadMode,
+  FileExistsPolicy,
+  Language,
+  Settings,
+  Theme,
+} from "@ytd/shared";
 import { FolderOpen, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "../components/PageHeader";
+import { Segmented } from "../components/Segmented";
 import { api, describeError, isErrorPayload } from "../lib/api";
 import { log } from "../lib/logger";
+import { AUDIO_FORMAT_LABEL, AUDIO_FORMATS, CODECS, CONTAINERS } from "../lib/options";
 import { useSettings } from "../state/settings-context";
 import styles from "./SettingsPage.module.css";
 
@@ -134,6 +145,45 @@ export function SettingsPage() {
           </select>
         </Row>
 
+        <Row label={t("settings.container")}>
+          <select
+            value={downloads.container}
+            onChange={(e) => setDownloads({ container: e.target.value as Container })}
+          >
+            {CONTAINERS.map((c) => (
+              <option key={c} value={c}>
+                {c.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </Row>
+
+        <Row label={t("settings.codec")} hint={t(`format.codecHint.${downloads.codec}`)}>
+          <select
+            value={downloads.codec}
+            onChange={(e) => setDownloads({ codec: e.target.value as CodecPreference })}
+          >
+            {CODECS.map((c) => (
+              <option key={c} value={c}>
+                {t(`format.codec.${c}`)}
+              </option>
+            ))}
+          </select>
+        </Row>
+
+        <Row label={t("settings.audioFormat")}>
+          <select
+            value={downloads.audioFormat}
+            onChange={(e) => setDownloads({ audioFormat: e.target.value as AudioFormat })}
+          >
+            {AUDIO_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {AUDIO_FORMAT_LABEL[f]}
+              </option>
+            ))}
+          </select>
+        </Row>
+
         <Row label={t("settings.onFileExists")}>
           <select
             value={downloads.onFileExists}
@@ -197,33 +247,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
         {hint && <small>{hint}</small>}
       </div>
       <div className={styles.control}>{children}</div>
-    </div>
-  );
-}
-
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className={styles.segmented} role="radiogroup">
-      {options.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={v === value}
-          className={v === value ? styles.segmentActive : undefined}
-          onClick={() => onChange(v)}
-        >
-          {label}
-        </button>
-      ))}
     </div>
   );
 }

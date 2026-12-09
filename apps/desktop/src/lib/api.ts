@@ -1,16 +1,19 @@
 // Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
-// Имена команд совпадают с функциями в src-tauri/src/commands.rs и deps.rs.
+// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs и jobs.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppInfo,
   DepsOverview,
+  DownloadRequest,
   ErrorPayload,
   FolderKind,
   InstallProgress,
+  Job,
   Settings,
   Tool,
+  VideoInfo,
 } from "@ytd/shared";
 
 export type LogLevel = "error" | "warn" | "info" | "debug";
@@ -27,14 +30,32 @@ export const api = {
   depsInstall: (tool: Tool) => invoke<DepsOverview>("deps_install", { tool }),
   depsInstallMissing: () => invoke<DepsOverview>("deps_install_missing"),
   depsRollback: (tool: Tool) => invoke<DepsOverview>("deps_rollback", { tool }),
+
+  probeUrl: (url: string) => invoke<VideoInfo>("probe_url", { url }),
+  jobsList: () => invoke<Job[]>("jobs_list"),
+  jobsAdd: (request: DownloadRequest) => invoke<Job>("jobs_add", { request }),
+  jobsCancel: (id: number) => invoke<void>("jobs_cancel", { id }),
+  jobsRetry: (id: number) => invoke<void>("jobs_retry", { id }),
+  jobsRemove: (id: number) => invoke<void>("jobs_remove", { id }),
+  jobsClearFinished: () => invoke<void>("jobs_clear_finished"),
+  /** Открыть скачанный файл программой по умолчанию. */
+  jobsOpen: (id: number) => invoke<void>("jobs_open", { id }),
+  /** Показать скачанный файл в файловом менеджере. */
+  jobsReveal: (id: number) => invoke<void>("jobs_reveal", { id }),
 };
 
-/** События из Rust (src-tauri/src/deps.rs). Возвращают функцию отписки. */
+/** События из Rust (src-tauri/src/deps.rs, jobs.rs). Возвращают функцию отписки. */
 export const events = {
   onDepsProgress: (cb: (p: InstallProgress) => void): Promise<UnlistenFn> =>
     listen<InstallProgress>("deps:progress", (e) => cb(e.payload)),
   onDepsChanged: (cb: (o: DepsOverview) => void): Promise<UnlistenFn> =>
     listen<DepsOverview>("deps:changed", (e) => cb(e.payload)),
+  /** Изменилась одна задача (статус, прогресс). */
+  onJobUpdate: (cb: (job: Job) => void): Promise<UnlistenFn> =>
+    listen<Job>("jobs:update", (e) => cb(e.payload)),
+  /** Изменился состав очереди. */
+  onJobsList: (cb: (jobs: Job[]) => void): Promise<UnlistenFn> =>
+    listen<Job[]>("jobs:list", (e) => cb(e.payload)),
 };
 
 /** Ошибки команд приходят из Rust в виде ErrorPayload { code, message }. */

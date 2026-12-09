@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::ytdlp::errors::DownloadErrorKind;
+
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 #[derive(Debug, thiserror::Error)]
@@ -47,6 +49,12 @@ pub enum Error {
 
     #[error("{0}")]
     NotFound(String),
+
+    #[error("{message}")]
+    Download {
+        kind: DownloadErrorKind,
+        message: String,
+    },
 }
 
 impl Error {
@@ -67,6 +75,7 @@ impl Error {
             Self::ToolFailed(_) => ErrorCode::ToolFailed,
             Self::Busy(_) => ErrorCode::Busy,
             Self::NotFound(_) => ErrorCode::NotFound,
+            Self::Download { .. } => ErrorCode::Download,
             Self::Json(_) | Self::Logging(_) | Self::Archive(_) => ErrorCode::Internal,
         }
     }
@@ -85,6 +94,8 @@ pub enum ErrorCode {
     ToolFailed,
     Busy,
     NotFound,
+    /// Ошибка yt-dlp; подробная причина — в `ErrorPayload.downloadKind`.
+    Download,
     Internal,
 }
 
@@ -96,6 +107,8 @@ pub struct ErrorPayload {
     pub code: ErrorCode,
     /// Текст для лога и блока «Подробнее» (на английском).
     pub message: String,
+    /// Причина ошибки yt-dlp (для `code == download`).
+    pub download_kind: Option<DownloadErrorKind>,
 }
 
 impl ErrorPayload {
@@ -103,6 +116,7 @@ impl ErrorPayload {
         Self {
             code,
             message: message.into(),
+            download_kind: None,
         }
     }
 }
@@ -116,6 +130,13 @@ impl From<reqwest::Error> for Error {
 
 impl From<Error> for ErrorPayload {
     fn from(err: Error) -> Self {
-        Self::new(err.code(), err.to_string())
+        let download_kind = match &err {
+            Error::Download { kind, .. } => Some(*kind),
+            _ => None,
+        };
+        Self {
+            download_kind,
+            ..Self::new(err.code(), err.to_string())
+        }
     }
 }

@@ -74,6 +74,12 @@ pub struct DownloadSettings {
     pub on_file_exists: FileExistsPolicy,
     /// Сколько загрузок идёт одновременно (DL-6).
     pub max_parallel: u8,
+    /// Контейнер для видео (DL-3b).
+    pub container: Container,
+    /// Формат для режима «Только аудио» (DL-3b).
+    pub audio_format: AudioFormat,
+    /// Предпочтение кодека (DL-3c).
+    pub codec: CodecPreference,
 }
 
 impl Default for DownloadSettings {
@@ -84,6 +90,9 @@ impl Default for DownloadSettings {
             max_height: None,
             on_file_exists: FileExistsPolicy::Rename,
             max_parallel: 3,
+            container: Container::Mp4,
+            audio_format: AudioFormat::Mp3,
+            codec: CodecPreference::Auto,
         }
     }
 }
@@ -98,6 +107,59 @@ pub enum DownloadMode {
     AudioOnly,
     /// Только видеодорожка, без звука.
     VideoOnly,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Container {
+    Mp4,
+    Mkv,
+    Webm,
+}
+
+impl Container {
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::Mkv => "mkv",
+            Self::Webm => "webm",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AudioFormat {
+    Mp3,
+    M4a,
+    Opus,
+    Flac,
+}
+
+impl AudioFormat {
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::M4a => "m4a",
+            Self::Opus => "opus",
+            Self::Flac => "flac",
+        }
+    }
+}
+
+/// Какие кодеки предпочитать (DL-3c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CodecPreference {
+    /// H.264, когда он есть в нужном разрешении (обычно до 1080p), иначе VP9/AV1.
+    Auto,
+    /// Всегда H.264 + AAC — играет везде, но обычно не выше 1080p.
+    Compatibility,
+    /// Лучшее сжатие (AV1/VP9) — меньше файл, нужен современный плеер.
+    Quality,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

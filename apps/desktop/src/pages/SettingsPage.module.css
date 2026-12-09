@@ -97,20 +97,13 @@
   gap: 8px;
 }
 
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius);
-  background: var(--bg-hover);
-}
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 
-.segmented button {
-  border: none;
-  background: transparent;
-}
-
-.segmented .segmentActive {
-  background: var(--bg-elevated);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
-  font-weight: 600;
+  .label {
+    padding-top: 0;
+  }
 }

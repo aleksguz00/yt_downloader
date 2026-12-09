@@ -184,3 +184,18 @@
 .folder .path {
   flex: 1;
 }
+
+@media (max-width: 760px) {
+  .details {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .details dd {
+    margin-bottom: 8px;
+  }
+
+  .interval {
+    margin-left: 0;
+  }
+}

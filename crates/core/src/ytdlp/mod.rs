@@ -1,0 +1,565 @@
+//! Обёртка над yt-dlp. Только здесь формируются его аргументы (правило из AGENTS.md).
+
+pub mod errors;
+pub mod format;
+pub mod progress;
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::sync::watch;
+use ts_rs::TS;
+
+use crate::process;
+use crate::{Error, Result};
+
+use self::errors::{DownloadErrorKind, classify};
+use self::format::FormatOptions;
+use self::progress::{Line, Tracker};
+
+/// Пути к программам, которые нужны yt-dlp.
+#[derive(Debug, Clone)]
+pub struct ToolPaths {
+    pub ytdlp: PathBuf,
+    pub ffmpeg: Option<PathBuf>,
+    pub deno: Option<PathBuf>,
+    /// Кэш yt-dlp (данные плеера YouTube) — ускоряет повторные запросы.
+    pub cache_dir: Option<PathBuf>,
+}
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Общие аргументы: не читать пользовательский конфиг yt-dlp (поведение должно быть
+/// предсказуемым), без цветов, пути к ffmpeg и Deno.
+fn command(paths: &ToolPaths) -> tokio::process::Command {
+    let mut cmd = process::command(&paths.ytdlp);
+    // На Windows без этого Python пишет в pipe в кодировке системы (cp1251) — кракозябры.
+    cmd.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
+    cmd.args(["--ignore-config", "--no-playlist", "--color", "never"]);
+    if let Some(cache) = &paths.cache_dir {
+        cmd.arg("--cache-dir").arg(cache);
+    }
+    if let Some(deno) = &paths.deno {
+        let mut arg = OsString::from("deno:");
+        arg.push(deno);
+        cmd.arg("--js-runtimes").arg(arg);
+    }
+    if let Some(ffmpeg) = &paths.ffmpeg {
+        cmd.arg("--ffmpeg-location").arg(ffmpeg);
+    }
+    cmd
+}
+
+fn download_error(message: String) -> Error {
+    Error::Download {
+        kind: classify(&message),
+        message,
+    }
+}
+
+/// Последняя строка `ERROR: …` из stderr (или последняя непустая).
+fn error_from_stderr(stderr: &str) -> String {
+    let lines: Vec<&str> = stderr
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    lines
+        .iter()
+        .rev()
+        .find_map(|l| l.strip_prefix("ERROR: "))
+        .or(lines.last().copied())
+        .unwrap_or("yt-dlp failed without a message")
+        .to_owned()
+}
+
+// ---------- Предпросмотр (DL-8) ----------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum VideoCodec {
+    H264,
+    Vp9,
+    Av1,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AudioCodec {
+    Aac,
+    Opus,
+    Other,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VideoFormat {
+    pub height: u32,
+    pub fps: Option<f64>,
+    pub codec: VideoCodec,
+    pub hdr: bool,
+    /// Байты (точно или примерно); `None` — неизвестно (потоковые форматы).
+    #[ts(type = "number | null")]
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AudioTrack {
+    pub codec: AudioCodec,
+    pub channels: Option<u32>,
+    #[ts(type = "number | null")]
+    pub size: Option<u64>,
+}
+
+/// То, что показывается перед скачиванием.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VideoInfo {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub channel: Option<String>,
+    pub thumbnail: Option<String>,
+    /// Секунды.
+    pub duration: Option<f64>,
+    #[ts(type = "number | null")]
+    pub view_count: Option<u64>,
+    /// `YYYY-MM-DD`.
+    pub upload_date: Option<String>,
+    pub video_formats: Vec<VideoFormat>,
+    pub audio_tracks: Vec<AudioTrack>,
+}
+
+#[derive(Deserialize)]
+struct RawInfo {
+    #[serde(rename = "_type")]
+    kind: Option<String>,
+    id: Option<String>,
+    title: Option<String>,
+    channel: Option<String>,
+    uploader: Option<String>,
+    thumbnail: Option<String>,
+    duration: Option<f64>,
+    view_count: Option<u64>,
+    upload_date: Option<String>,
+    webpage_url: Option<String>,
+    live_status: Option<String>,
+    #[serde(default)]
+    formats: Vec<RawFormat>,
+}
+
+#[derive(Deserialize)]
+struct RawFormat {
+    vcodec: Option<String>,
+    acodec: Option<String>,
+    height: Option<u32>,
+    fps: Option<f64>,
+    filesize: Option<f64>,
+    filesize_approx: Option<f64>,
+    dynamic_range: Option<String>,
+    audio_channels: Option<u32>,
+    format_id: Option<String>,
+}
+
+fn video_codec(vcodec: &str) -> VideoCodec {
+    match vcodec {
+        c if c.starts_with("avc1") || c.starts_with("h264") => VideoCodec::H264,
+        c if c.starts_with("vp09") || c.starts_with("vp9") => VideoCodec::Vp9,
+        c if c.starts_with("av01") => VideoCodec::Av1,
+        _ => VideoCodec::Other,
+    }
+}
+
+fn audio_codec(acodec: &str) -> AudioCodec {
+    match acodec {
+        c if c.starts_with("mp4a") || c.starts_with("aac") => AudioCodec::Aac,
+        c if c.starts_with("opus") => AudioCodec::Opus,
+        _ => AudioCodec::Other,
+    }
+}
+
+fn parse_info(json: &str, url: &str) -> Result<VideoInfo> {
+    let raw: RawInfo = serde_json::from_str(json)?;
+    if raw.kind.as_deref() == Some("playlist") {
+        return Err(Error::Download {
+            kind: DownloadErrorKind::Playlist,
+            message: "this link is a playlist".into(),
+        });
+    }
+    if matches!(raw.live_status.as_deref(), Some("is_live" | "is_upcoming")) {
+        return Err(Error::Download {
+            kind: DownloadErrorKind::Live,
+            message: format!("live status: {}", raw.live_status.unwrap_or_default()),
+        });
+    }
+    let real = |c: &Option<String>| c.as_deref().is_some_and(|c| c != "none");
+    let size = |f: &RawFormat| f.filesize.or(f.filesize_approx).map(|s| s as u64);
+
+    let mut video_formats: Vec<VideoFormat> = raw
+        .formats
+        .iter()
+        .filter(|f| real(&f.vcodec) && f.height.unwrap_or(0) > 0)
+        .map(|f| VideoFormat {
+            height: f.height.unwrap_or(0),
+            fps: f.fps,
+            codec: video_codec(f.vcodec.as_deref().unwrap_or_default()),
+            hdr: f.dynamic_range.as_deref().is_some_and(|d| d != "SDR"),
+            size: size(f),
+        })
+        .collect();
+    video_formats.sort_by_key(|f| std::cmp::Reverse(f.height));
+
+    let audio_tracks = raw
+        .formats
+        .iter()
+        .filter(|f| {
+            real(&f.acodec)
+                && !real(&f.vcodec)
+                // Варианты со сжатием динамического диапазона (DRC) yt-dlp сам не выбирает.
+                && !f.format_id.as_deref().unwrap_or_default().ends_with("-drc")
+        })
+        .map(|f| AudioTrack {
+            codec: audio_codec(f.acodec.as_deref().unwrap_or_default()),
+            channels: f.audio_channels,
+            size: size(f),
+        })
+        .collect();
+
+    Ok(VideoInfo {
+        id: raw.id.unwrap_or_default(),
+        url: raw.webpage_url.unwrap_or_else(|| url.to_owned()),
+        title: raw.title.unwrap_or_else(|| url.to_owned()),
+        channel: raw.channel.or(raw.uploader),
+        thumbnail: raw.thumbnail,
+        duration: raw.duration,
+        view_count: raw.view_count,
+        upload_date: raw
+            .upload_date
+            .filter(|d| d.len() == 8)
+            .map(|d| format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..])),
+        video_formats,
+        audio_tracks,
+    })
+}
+
+/// Сведения о видео по ссылке: название, превью, доступные форматы.
+pub async fn probe(paths: &ToolPaths, url: &str) -> Result<VideoInfo> {
+    let mut cmd = command(paths);
+    // --flat-playlist: если это плейлист, не вытаскивать данные каждого видео (медленно).
+    cmd.args(["-J", "--flat-playlist", "--", url])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let output = tokio::time::timeout(PROBE_TIMEOUT, cmd.output())
+        .await
+        .map_err(|_| download_error("timed out while fetching video info".into()))?
+        .map_err(|e| Error::ToolFailed(format!("cannot start yt-dlp: {e}")))?;
+    if !output.status.success() {
+        return Err(download_error(error_from_stderr(&String::from_utf8_lossy(
+            &output.stderr,
+        ))));
+    }
+    parse_info(&String::from_utf8_lossy(&output.stdout), url)
+}
+
+// ---------- Скачивание ----------
+
+pub struct DownloadSpec<'a> {
+    pub url: &'a str,
+    pub options: FormatOptions,
+    pub dir: &'a Path,
+    /// Имя файла без расширения (уже безопасное и свободное).
+    pub base_name: &'a str,
+    pub overwrite: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    Progress {
+        downloaded: u64,
+        total: Option<u64>,
+        speed: Option<f64>,
+        eta: Option<u64>,
+    },
+    Postprocess(String),
+}
+
+#[derive(Debug)]
+pub enum Failure {
+    Canceled,
+    Error {
+        kind: DownloadErrorKind,
+        message: String,
+    },
+}
+
+impl From<Error> for Failure {
+    fn from(e: Error) -> Self {
+        match e {
+            Error::Download { kind, message } => Self::Error { kind, message },
+            other => Self::Error {
+                kind: DownloadErrorKind::Unknown,
+                message: other.to_string(),
+            },
+        }
+    }
+}
+
+/// `%` в имени файла yt-dlp понял бы как начало шаблона — экранируем.
+fn escape_template(s: &str) -> String {
+    s.replace('%', "%%")
+}
+
+/// Скачивает видео. Возвращает путь к итоговому файлу.
+/// `cancel` = true — процесс (вместе с дочерним ffmpeg) завершается.
+pub async fn download(
+    paths: &ToolPaths,
+    spec: DownloadSpec<'_>,
+    mut cancel: watch::Receiver<bool>,
+    on_spawn: impl FnOnce(u32),
+    mut on_event: impl FnMut(Event),
+) -> std::result::Result<PathBuf, Failure> {
+    let mut cmd = command(paths);
+    cmd.args(spec.options.args())
+        .args(progress::PROGRESS_ARGS)
+        .arg("--no-mtime") // дата файла = дата скачивания, а не публикации
+        .arg(if spec.overwrite {
+            "--force-overwrites"
+        } else {
+            "--no-overwrites"
+        })
+        .arg("-P")
+        .arg(spec.dir)
+        .arg("-o")
+        .arg(format!("{}.%(ext)s", escape_template(spec.base_name)))
+        .arg("--")
+        .arg(spec.url)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = cmd.spawn().map_err(|e| Failure::Error {
+        kind: DownloadErrorKind::ToolsMissing,
+        message: format!("cannot start yt-dlp: {e}"),
+    })?;
+    if let Some(pid) = child.id() {
+        on_spawn(pid);
+    }
+    let mut out = BufReader::new(child.stdout.take().expect("piped")).split(b'\n');
+    let mut err = BufReader::new(child.stderr.take().expect("piped")).split(b'\n');
+    let (mut out_open, mut err_open, mut cancel_open) = (true, true, true);
+
+    let mut tracker = Tracker::default();
+    let mut final_path: Option<PathBuf> = None;
+    let mut last_error: Option<String> = None;
+    let mut stderr_tail: Vec<String> = Vec::new();
+
+    let mut handle = |raw: Vec<u8>, from_stderr: bool| {
+        let line = String::from_utf8_lossy(&raw).into_owned();
+        match progress::parse_line(&line) {
+            Line::Start { part_sizes } => tracker.on_start(part_sizes),
+            Line::Download(tick) => {
+                tracker.on_tick(&tick);
+                on_event(Event::Progress {
+                    downloaded: tracker.downloaded(),
+                    total: tracker.total(),
+                    speed: tracker.speed,
+                    eta: tracker.eta(),
+                });
+            }
+            Line::Postprocess { name } => on_event(Event::Postprocess(name)),
+            Line::File(path) => final_path = Some(PathBuf::from(path)),
+            Line::Error(msg) => last_error = Some(msg),
+            Line::Other => {
+                if from_stderr && !line.trim().is_empty() {
+                    tracing::debug!(target: "yt-dlp", "{}", line.trim());
+                    stderr_tail.push(line);
+                    if stderr_tail.len() > 20 {
+                        stderr_tail.remove(0);
+                    }
+                }
+            }
+        }
+    };
+
+    while out_open || err_open {
+        tokio::select! {
+            seg = out.next_segment(), if out_open => match seg {
+                Ok(Some(raw)) => handle(raw, false),
+                _ => out_open = false,
+            },
+            seg = err.next_segment(), if err_open => match seg {
+                Ok(Some(raw)) => handle(raw, true),
+                _ => err_open = false,
+            },
+            changed = cancel.changed(), if cancel_open => {
+                if changed.is_err() {
+                    cancel_open = false;
+                } else if *cancel.borrow() {
+                    if let Some(pid) = child.id() {
+                        process::kill_tree(pid);
+                    }
+                    let _ = child.wait().await;
+                    return Err(Failure::Canceled);
+                }
+            }
+        }
+    }
+
+    let status = child.wait().await.map_err(|e| Failure::Error {
+        kind: DownloadErrorKind::Unknown,
+        message: e.to_string(),
+    })?;
+    if status.success() {
+        return Ok(final_path.unwrap_or_else(|| {
+            spec.dir
+                .join(format!("{}.{}", spec.base_name, spec.options.final_ext()))
+        }));
+    }
+    let message = last_error
+        .or_else(|| stderr_tail.last().map(|l| l.trim().to_owned()))
+        .unwrap_or_else(|| format!("yt-dlp exited with {status}"));
+    Err(Failure::Error {
+        kind: classify(&message),
+        message,
+    })
+}
+
+/// Удаляет недокачанные и промежуточные файлы загрузки `base` (после отмены или ошибки):
+/// `base.*.part`, `base.*.ytdl`, `base.f137.mp4`, `base.temp.mp4`…
+pub fn cleanup_partials(dir: &Path, base: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let prefix = format!("{base}.");
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(rest) = name.strip_prefix(&prefix) else {
+            continue;
+        };
+        // `base.f137.mp4`, `base.f251-drc.webm`: id формата YouTube начинается с цифры.
+        let is_format_part = rest
+            .strip_prefix('f')
+            .and_then(|r| r.split('.').next())
+            .is_some_and(|id| {
+                id.starts_with(|c: char| c.is_ascii_digit())
+                    && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            });
+        let partial = rest.ends_with(".part")
+            || rest.ends_with(".ytdl")
+            || rest.contains(".part-Frag")
+            || rest.starts_with("temp.")
+            || is_format_part;
+        if partial {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_info_and_filters_formats() {
+        let json = r#"{
+            "_type": "video", "id": "abc", "title": "T", "channel": "C",
+            "duration": 10.5, "view_count": 5, "upload_date": "20141110",
+            "webpage_url": "https://www.youtube.com/watch?v=abc", "live_status": "not_live",
+            "formats": [
+                {"format_id": "sb0", "vcodec": "none", "acodec": "none", "height": 180},
+                {"format_id": "140", "vcodec": "none", "acodec": "mp4a.40.2", "audio_channels": 2, "filesize": 100},
+                {"format_id": "140-drc", "vcodec": "none", "acodec": "mp4a.40.2", "audio_channels": 2, "filesize": 100},
+                {"format_id": "773", "vcodec": null, "acodec": null},
+                {"format_id": "299", "vcodec": "avc1.64002A", "acodec": "none", "height": 1080, "fps": 60, "filesize": 1000, "dynamic_range": "SDR"},
+                {"format_id": "401", "vcodec": "av01.0.13M.08", "acodec": "none", "height": 2160, "fps": 60, "filesize_approx": 5000, "dynamic_range": "HDR10"}
+            ]
+        }"#;
+        let info = parse_info(json, "u").unwrap();
+        assert_eq!(info.upload_date.as_deref(), Some("2014-11-10"));
+        assert_eq!(info.video_formats.len(), 2);
+        assert_eq!(info.video_formats[0].height, 2160);
+        assert!(info.video_formats[0].hdr);
+        assert_eq!(info.video_formats[1].codec, VideoCodec::H264);
+        assert_eq!(
+            info.audio_tracks.len(),
+            1,
+            "drc and unknown formats skipped"
+        );
+    }
+
+    #[test]
+    fn playlist_and_live_are_errors() {
+        let e = parse_info(r#"{"_type": "playlist", "entries": []}"#, "u").unwrap_err();
+        assert!(matches!(
+            e,
+            Error::Download {
+                kind: DownloadErrorKind::Playlist,
+                ..
+            }
+        ));
+        let e = parse_info(r#"{"_type": "video", "live_status": "is_live"}"#, "u").unwrap_err();
+        assert!(matches!(
+            e,
+            Error::Download {
+                kind: DownloadErrorKind::Live,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn error_line_extraction() {
+        let stderr = "WARNING: x\nERROR: [youtube] a: Video unavailable\n";
+        assert_eq!(error_from_stderr(stderr), "[youtube] a: Video unavailable");
+        assert_eq!(error_from_stderr("boom\n"), "boom");
+    }
+
+    #[test]
+    fn template_escaping() {
+        assert_eq!(escape_template("100% real"), "100%% real");
+    }
+
+    #[test]
+    fn cleanup_removes_only_partials_of_this_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        for f in [
+            "Video.f137.mp4.part",
+            "Video.f140.m4a",
+            "Video.f251-drc.webm",
+            "Video.mp4.ytdl",
+            "Video.temp.mp4",
+            "Video.mp4",
+            "Video (1).f137.mp4.part",
+            "Other.f137.mp4.part",
+            "Video.final.mp4",
+        ] {
+            std::fs::write(d.join(f), b"").unwrap();
+        }
+        cleanup_partials(d, "Video");
+        let mut left: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "Other.f137.mp4.part",
+                "Video (1).f137.mp4.part",
+                "Video.final.mp4",
+                "Video.mp4"
+            ]
+        );
+    }
+}

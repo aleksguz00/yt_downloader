@@ -14,12 +14,32 @@
       "stub": "Search with YouTube-style result cards is coming in stage 6."
     },
     "links": {
-      "title": "Download by links",
-      "stub": "Single-link download is stage 3, a whole list of links is stage 4."
+      "title": "Download by link",
+      "placeholder": "Paste a YouTube video link",
+      "show": "Show",
+      "loading": "Fetching video info…",
+      "needComponents": "Downloading needs the yt-dlp and ffmpeg components.",
+      "openComponents": "Install",
+      "views": "{{count}} views",
+      "mode": "Download",
+      "quality": "Quality",
+      "qualityBest": "Best ({{height}})",
+      "format": "Format",
+      "codec": "Video codec",
+      "folder": "Folder",
+      "changeDir": "Change…",
+      "resetDir": "Default",
+      "chooseDirTitle": "Where to save the video",
+      "fileName": "File name",
+      "size": "Size ≈ {{size}}",
+      "sizeUnknown": "Size will be known once the download starts",
+      "download": "Download"
     },
     "queue": {
-      "title": "Download queue",
-      "stub": "Downloads with progress, speed and remaining time will appear here in stage 3."
+      "title": "Downloads",
+      "empty": "No downloads yet.",
+      "goLinks": "Download by link",
+      "clearFinished": "Clear finished"
     },
     "account": {
       "title": "Account",
@@ -50,6 +70,9 @@
     "quality": "Quality",
     "qualityBest": "Best available",
     "qualityHint": "If a video lacks this quality, the nearest lower one is downloaded.",
+    "container": "Video format",
+    "codec": "Video codec",
+    "audioFormat": "Audio format",
     "onFileExists": "If the file already exists",
     "onFileExistsRename": "Save with a number: “Name (1)”",
     "onFileExistsOverwrite": "Overwrite",
@@ -72,6 +95,7 @@
     "toolFailed": "The program does not run",
     "busy": "The operation is already in progress",
     "notFound": "Not found",
+    "download": "Download failed",
     "internal": "Internal error",
     "unknown": "Unknown error",
     "startFailed": "The app failed to start",
@@ -123,6 +147,7 @@
     "update": "Update to {{version}}",
     "reinstall": "Reinstall",
     "rollback": "Roll back to {{version}}",
+    "lockedByDownloads": "Components can be updated or reinstalled once downloads finish.",
     "phase": {
       "starting": "Preparing…",
       "downloading": "Downloaded {{done}} of {{total}}",
@@ -146,5 +171,68 @@
     "later": "Later",
     "waiting": "Waiting",
     "retry": "Retry"
+  },
+  "format": {
+    "mode": {
+      "videoAudio": "Video with audio",
+      "audioOnly": "Audio only",
+      "videoOnly": "Video only"
+    },
+    "codec": {
+      "auto": "Auto",
+      "compatibility": "Compatibility (H.264)",
+      "quality": "Best compression (AV1/VP9)"
+    },
+    "codecHint": {
+      "auto": "H.264 when available at the chosen quality (usually up to 1080p), otherwise VP9/AV1.",
+      "compatibility": "Plays on any device and opens in any editor, but usually no higher than 1080p.",
+      "quality": "Smaller file at the same quality; needs a modern player."
+    }
+  },
+  "jobs": {
+    "status": {
+      "queued": "Queued",
+      "downloading": "Downloading",
+      "processing": "Processing",
+      "done": "Done",
+      "skipped": "Skipped — file already exists",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    },
+    "preparing": "Preparing…",
+    "progress": "{{done}} of {{total}}",
+    "speed": "{{speed}}/s",
+    "eta": "{{time}} left",
+    "pp": {
+      "merger": "Merging video and audio…",
+      "remux": "Converting to the chosen format…",
+      "extractAudio": "Converting audio…",
+      "other": "Processing…"
+    },
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "remove": "Remove from list",
+    "open": "Open",
+    "reveal": "Show in folder",
+    "details": "Details",
+    "hideDetails": "Hide",
+    "updateAndRetry": "Update yt-dlp and retry",
+    "updating": "Updating…",
+    "waitDownloads": "Wait for other downloads to finish"
+  },
+  "downloadErrors": {
+    "invalidUrl": "Link not recognized — a YouTube video link is needed",
+    "unavailable": "Video unavailable: removed, private or restricted by the author",
+    "ageRestricted": "Age-restricted video — signing in is required (coming later)",
+    "loginRequired": "YouTube requires signing in (coming later)",
+    "playlist": "This is a playlist — playlist downloads are coming in a future version",
+    "live": "Live streams and premieres are not supported yet",
+    "formatUnavailable": "The requested format is unavailable — try another quality",
+    "extractorBroken": "YouTube changed something — updating yt-dlp usually helps",
+    "network": "Network problem — check your connection",
+    "disk": "Could not write the file: no space or no access to the folder",
+    "ffmpegMissing": "ffmpeg not found — install it in Components",
+    "toolsMissing": "Required components are not installed — open Components",
+    "unknown": "Could not download the video"
   }
 }

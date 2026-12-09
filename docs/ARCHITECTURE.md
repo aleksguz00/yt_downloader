@@ -128,11 +128,11 @@
 
 | Задача | Команда (схематично) |
 |---|---|
-| Метаданные видео и форматы | `yt-dlp -J --no-playlist URL` |
+| Метаданные видео и форматы | `yt-dlp -J --flat-playlist --no-playlist URL` (~4 с) |
 | Состав плейлиста (быстро) | `yt-dlp -J --flat-playlist URL` |
 | Поиск | `yt-dlp -J --flat-playlist "ytsearch20:запрос"` (по дате — `ytsearchdate`) |
 | Ленты аккаунта | `:ytsubs`, `:ytrec`, `:ytwatchlater`, `:ytfav`, `:ythistory` + cookies |
-| Скачивание | `yt-dlp -f <формат> -o <путь> --newline --progress-template ... --print after_move:filepath URL` |
+| Скачивание | `yt-dlp -f … -S … -P <папка> -o "<имя>.%(ext)s" --newline --progress --progress-template … --print after_move:… -- URL` |
 
 - Прогресс выводится машиночитаемым шаблоном, по строке на обновление, ядро превращает его в события.
 - Итоговый путь файла берём из `--print after_move:filepath`, а не угадываем.
@@ -141,22 +141,63 @@
 - YouTube Data API v3 **не используем** как основной источник: квота (~100 поисков в сутки на ключ)
   и необходимость верификации OAuth-приложения в Google делают его неудобным для раздаваемого приложения.
 
-## Модель задачи загрузки
+## Скачивание и очередь (модули `crates/core/src/ytdlp`, `jobs.rs`)
 
 ```
-DownloadJob {
-  id, url, kind: Video | PlaylistItem | MergedPlaylist,
-  mode: VideoAudio | AudioOnly | VideoOnly,
-  quality, container,
-  output_dir: Option<Path>,   // None → по цепочке приоритетов
-  file_name: Option<String>,  // None → оригинальное название
-  status: Queued | Fetching | Downloading | Postprocessing | Done | Failed | Canceled,
-  progress { percent, speed, eta, downloaded, total },
-  error: Option<ErrorInfo>
-}
+ytdlp/mod.rs       ToolPaths, probe() → VideoInfo, download() → путь к файлу, cleanup_partials()
+ytdlp/format.rs    FormatOptions → аргументы -f/-S/--merge-output-format/-x (выбор формата)
+ytdlp/progress.rs  разбор строк [ytd:…] из --progress-template/--print, сложение прогресса дорожек
+ytdlp/errors.rs    DownloadErrorKind + classify(текст ошибки yt-dlp)
+naming.rs          sanitize_file_name() под Windows/Linux, unique_path() для «Имя (1)»
+jobs.rs            DownloadQueue: очередь, параллельность, отмена, повтор; JobEnv — связь с приложением
 ```
 
-Папка определяется ядром по цепочке: элемент → список/плейлист → настройка по умолчанию → системные «Загрузки».
+**Общие аргументы каждого запуска:** `--ignore-config` (чужой конфиг yt-dlp не ломает поведение),
+`--no-playlist`, `--color never`, `--cache-dir`, `--js-runtimes deno:<путь>`, `--ffmpeg-location <путь>`;
+переменные `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8` (иначе на Windows кириллица в выводе ломается).
+URL всегда после `--`, чтобы он не мог стать параметром.
+
+**Выбор формата (проверено на реальных видео):**
+- видео+аудио: `-f "bv*[height>0]+ba/b[height>0]/bv*+ba/b" -S <ключи> --merge-output-format C --remux-video C`;
+- `-S res:1080` — лучшее не выше 1080p, а если такого нет — ближайшее большее (DL-3a);
+- кодек (DL-3c) задаётся порядком ключей: «Авто» `res,vcodec:h264` (H.264 при равном разрешении),
+  «Совместимость» `vcodec:h264,res` (H.264 даже ценой разрешения), «Лучшее сжатие» — только `res`;
+- только аудио: `-f ba/b -S channels:2,acodec:… -x --audio-format F` (лучшая дорожка YouTube бывает 5.1).
+
+Интерфейс повторяет этот выбор упрощённо (`apps/desktop/src/lib/estimate.ts`) только ради подсказки
+«≈ размер»; настоящий выбор всегда делает yt-dlp.
+
+**Прогресс:** `--progress-template "download:[ytd:dl] %(progress)j"` и `postprocess:[ytd:pp] …` дают JSON
+на строку; `--print before_dl:[ytd:start] …` сообщает размеры дорожек (видео и аудио качаются по очереди —
+ядро складывает их в один общий прогресс); `--print after_move:[ytd:file] %(filepath)s` — итоговый путь.
+Строки постобработки приходят в stderr, поэтому читаются оба потока.
+
+**Имя файла и папка:** имя санитизируется в ядре (`naming.rs`) и выбирается заранее — итоговое
+расширение известно до скачивания. Папка: своя у задачи → по умолчанию из настроек → системные
+«Загрузки». Политика существующих файлов (DL-7): «Имя (1)» (свободное имя ищется с учётом других идущих
+загрузок), перезапись (`--force-overwrites`) или пропуск без запуска yt-dlp.
+
+**Очередь (`DownloadQueue`):**
+
+```
+Job { id, request: DownloadRequest { url, title, thumbnail, duration, options, outputDir, fileName },
+      status: queued | downloading | processing | done | skipped | failed | canceled,
+      progress { downloaded, total, speed, eta, postprocessor },
+      outputPath, error: { kind, message, suggestUpdate }, createdAt }
+```
+
+- живёт в Rust (в памяти, между запусками не сохраняется); интерфейс получает события
+  `jobs:update` (одна задача, не чаще ~4 раз в секунду) и `jobs:list` (состав очереди);
+- одновременно работает не больше `max_parallel` задач (настройка), остальные ждут;
+- отмена завершает **дерево процессов** (yt-dlp + ffmpeg): на Linux процесс запускается в своей группе
+  и группа получает SIGKILL, на Windows — `taskkill /T /F`; затем удаляются `.part`/`.ytdl`/`.fNNN.*`;
+- при выходе из приложения все процессы загрузок завершаются;
+- ошибка yt-dlp классифицируется (`DownloadErrorKind`) → понятный текст в интерфейсе, исходный текст —
+  в «Подробнее»; для «YouTube что-то поменял», «формат недоступен» и неизвестных — кнопка
+  «Обновить yt-dlp и повторить» (UPD-5);
+- **компоненты и загрузки не пересекаются:** установка/откат компонентов берут у очереди `hold()` —
+  он не выдаётся, пока есть активные задачи (ошибка `busy`), а пока он держится, новые задачи не
+  стартуют. Автообновление yt-dlp во время загрузок откладывается до следующей минуты.
 
 ## Плейлисты: сортировка, имена, склейка
 

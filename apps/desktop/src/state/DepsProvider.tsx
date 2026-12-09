@@ -89,7 +89,9 @@ export function DepsProvider({ children }: { children: ReactNode }) {
   const checkUpdates = useCallback(async () => {
     setChecking(true);
     try {
-      setOverview(await api.depsCheckUpdates());
+      const fresh = await api.depsCheckUpdates();
+      setOverview(fresh);
+      return fresh;
     } finally {
       setChecking(false);
     }

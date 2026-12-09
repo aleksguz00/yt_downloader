@@ -48,6 +48,7 @@
 }
 
 .link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -77,4 +78,62 @@
   margin-left: auto;
   border-radius: 50%;
   background: var(--accent);
+}
+
+.badge {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Узкое окно (например, пол-экрана): меню — только иконки, подписи — во всплывающей подсказке. */
+@media (max-width: 760px) {
+  .root {
+    grid-template-columns: 60px 1fr;
+  }
+
+  .sidebar {
+    padding: 12px 8px;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 4px 0 12px;
+  }
+
+  .brandText,
+  .text {
+    display: none;
+  }
+
+  .link {
+    justify-content: center;
+    padding: 10px 0;
+  }
+
+  .dot,
+  .badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    margin: 0;
+  }
+
+  .badge {
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+  }
+
+  .content {
+    padding: 16px;
+  }
 }

@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use ytd_core::deps::{DepsOverview, InstallProgress, Tool, ToolSource};
+use ytd_core::jobs::QueueHold;
 use ytd_core::settings::DependencySettings;
+use ytd_core::{Error, Result};
 
 use crate::commands::CmdResult;
 use crate::state::AppState;
@@ -27,6 +29,15 @@ fn dep_settings(state: &AppState) -> DependencySettings {
     state.settings.get().dependencies
 }
 
+/// Пока меняются файлы компонентов, загрузки не запускаются; во время загрузок
+/// компоненты не меняются (на Windows файлы запущенной программы не заменить).
+fn hold_queue(state: &AppState) -> Result<QueueHold> {
+    state
+        .queue
+        .hold()
+        .ok_or_else(|| Error::Busy("downloads in progress".into()))
+}
+
 #[tauri::command]
 pub async fn deps_overview(state: State<'_, AppState>) -> CmdResult<DepsOverview> {
     Ok(state.deps.overview(&dep_settings(&state)).await)
@@ -46,6 +57,7 @@ pub async fn deps_install(
     tool: Tool,
 ) -> CmdResult<DepsOverview> {
     let settings = dep_settings(&state);
+    let _hold = hold_queue(&state)?;
     state
         .deps
         .install(tool, &settings, &progress_emitter(&app))
@@ -61,6 +73,7 @@ pub async fn deps_install_missing(
     state: State<'_, AppState>,
 ) -> CmdResult<DepsOverview> {
     let settings = dep_settings(&state);
+    let _hold = hold_queue(&state)?;
     let emit = progress_emitter(&app);
     let mut first_error = None;
     for tool in Tool::ALL {
@@ -78,6 +91,7 @@ pub async fn deps_install_missing(
 
 #[tauri::command]
 pub async fn deps_rollback(state: State<'_, AppState>, tool: Tool) -> CmdResult<DepsOverview> {
+    let _hold = hold_queue(&state)?;
     state.deps.rollback(tool).await?;
     Ok(state.deps.overview(&dep_settings(&state)).await)
 }
@@ -87,7 +101,7 @@ pub async fn deps_rollback(state: State<'_, AppState>, tool: Tool) -> CmdResult<
 pub fn spawn_background_checks(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK_DELAY).await;
-        run_check(&app).await;
+        let mut update_deferred = run_check(&app).await;
         let mut last_run = Instant::now();
         loop {
             tokio::time::sleep(TICK).await;
@@ -95,22 +109,31 @@ pub fn spawn_background_checks(app: AppHandle) {
             let due =
                 hours > 0 && last_run.elapsed() >= Duration::from_secs(u64::from(hours) * 3600);
             if due {
-                run_check(&app).await;
+                update_deferred = run_check(&app).await;
                 last_run = Instant::now();
+            } else if update_deferred {
+                update_deferred = auto_update(&app).await;
             }
         }
     });
 }
 
-async fn run_check(app: &AppHandle) {
+/// Проверяет обновления и, если включено, обновляет yt-dlp.
+/// `true` — обновление отложено из-за идущих загрузок (попробуем на следующем шаге).
+async fn run_check(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    state.deps.check_updates(&dep_settings(&state)).await;
+    auto_update(app).await
+}
+
+async fn auto_update(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     let settings = dep_settings(&state);
-    state.deps.check_updates(&settings).await;
     let mut overview = state.deps.overview(&settings).await;
+    let mut deferred = false;
 
     // Автообновление только уже установленного yt-dlp: первую установку
     // пользователь подтверждает сам (диалог первого запуска).
-    // TODO(этап 3): не обновлять, пока идут загрузки.
     let ytdlp_needs_update = overview
         .tools
         .iter()
@@ -119,15 +142,21 @@ async fn run_check(app: &AppHandle) {
         && settings.ytdlp_source == ToolSource::Managed
         && ytdlp_needs_update
     {
-        match state
-            .deps
-            .install(Tool::YtDlp, &settings, &progress_emitter(app))
-            .await
-        {
-            Ok(version) => tracing::info!(%version, "yt-dlp auto-updated"),
-            Err(e) => tracing::warn!(error = %e, "yt-dlp auto-update failed"),
+        if let Ok(_hold) = hold_queue(&state) {
+            match state
+                .deps
+                .install(Tool::YtDlp, &settings, &progress_emitter(app))
+                .await
+            {
+                Ok(version) => tracing::info!(%version, "yt-dlp auto-updated"),
+                Err(e) => tracing::warn!(error = %e, "yt-dlp auto-update failed"),
+            }
+            overview = state.deps.overview(&settings).await;
+        } else {
+            tracing::info!("yt-dlp auto-update deferred: downloads in progress");
+            deferred = true;
         }
-        overview = state.deps.overview(&settings).await;
     }
     let _ = app.emit(EVENT_CHANGED, overview);
+    deferred
 }

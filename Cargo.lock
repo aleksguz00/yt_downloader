@@ -5224,6 +5224,7 @@ version = "0.1.0"
 dependencies = [
  "dirs",
  "hex",
+ "libc",
  "lzma-rust2",
  "regex",
  "reqwest",

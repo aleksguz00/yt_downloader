@@ -96,7 +96,8 @@ select {
 
 select {
   padding-right: 8px;
-  min-width: 220px;
+  min-width: min(220px, 100%);
+  max-width: 100%;
 }
 
 button:hover:not(:disabled),
@@ -120,6 +121,33 @@ button[data-variant="primary"] {
 button[data-variant="primary"]:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
+}
+
+button[data-variant="icon"] {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button[data-variant="icon"]:hover:not(:disabled) {
+  color: var(--text);
+}
+
+input[type="text"],
+input[type="url"] {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  user-select: text;
+}
+
+input::placeholder {
+  color: var(--text-muted);
 }
 
 button:focus-visible,
