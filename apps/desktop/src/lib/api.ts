@@ -13,9 +13,11 @@ import type {
   FolderKind,
   InstallProgress,
   Job,
+  LinkInfo,
+  PlanRequest,
+  PlaylistPlan,
   Settings,
   Tool,
-  VideoInfo,
 } from "@ytd/shared";
 
 export type LogLevel = "error" | "warn" | "info" | "debug";
@@ -33,9 +35,14 @@ export const api = {
   depsInstallMissing: () => invoke<DepsOverview>("deps_install_missing"),
   depsRollback: (tool: Tool) => invoke<DepsOverview>("deps_rollback", { tool }),
 
-  probeUrl: (url: string) => invoke<VideoInfo>("probe_url", { url }),
+  /** Что по ссылке: видео с форматами или состав плейлиста. */
+  probeUrl: (url: string) => invoke<LinkInfo>("probe_url", { url }),
+  /** Папка и итоговые имена файлов плейлиста (считает ядро — как при скачивании). */
+  playlistPlan: (request: PlanRequest) => invoke<PlaylistPlan>("playlist_plan", { request }),
   jobsList: () => invoke<Job[]>("jobs_list"),
   jobsAdd: (request: DownloadRequest) => invoke<Job>("jobs_add", { request }),
+  /** Несколько задач по порядку — очередь пришлёт один обновлённый список, а не сотню. */
+  jobsAddMany: (requests: DownloadRequest[]) => invoke<Job[]>("jobs_add_many", { requests }),
   jobsCancel: (id: number) => invoke<void>("jobs_cancel", { id }),
   jobsRetry: (id: number) => invoke<void>("jobs_retry", { id }),
   jobsRemove: (id: number) => invoke<void>("jobs_remove", { id }),

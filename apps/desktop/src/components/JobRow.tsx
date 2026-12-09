@@ -4,6 +4,7 @@ import {
   CircleCheck,
   FileVideo,
   FolderOpen,
+  ListVideo,
   Music,
   Play,
   RefreshCw,
@@ -26,6 +27,9 @@ const PP_KEY = {
   VideoRemuxer: "remux",
   VideoConvertor: "remux",
   ExtractAudio: "extractAudio",
+  // Склейка плейлиста (crates/core/src/jobs.rs).
+  Normalize: "normalize",
+  Concat: "concat",
 } as const;
 
 /** Одна загрузка: превью, прогресс, действия. */
@@ -35,10 +39,20 @@ export function JobRow({ job }: { job: Job }) {
   const errorText = useErrorText();
   const [error, setError] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [showSkipped, setShowSkipped] = useState(false);
   const { request, status, progress } = job;
   const lang = i18n.language;
   const title = request.title ?? request.url;
   const fileName = job.outputPath?.split(/[\\/]/).pop();
+  const merge = request.merge != null;
+  // Склейка: какое видео плейлиста сейчас — «Видео 3 из 12».
+  const part =
+    progress.part !== null && progress.parts !== null
+      ? { n: progress.part, of: progress.parts }
+      : null;
+  const partLabel = part ? t("jobs.part", { part: part.n, parts: part.of }) : null;
+  // Общая доля по частям: готовые части + доля текущей.
+  const overall = (fraction: number) => (part ? (part.n - 1 + fraction) / part.of : fraction);
 
   const act = (action: () => Promise<void>) => {
     setError(null);
@@ -54,11 +68,12 @@ export function JobRow({ job }: { job: Job }) {
     case "downloading": {
       const started = progress.downloaded > 0 || progress.total !== null;
       if (!started) {
-        line = t("jobs.preparing");
-        bar = null;
+        line = [partLabel, t("jobs.preparing")].filter(Boolean).join(" · ");
+        bar = part ? overall(0) : null;
         break;
       }
       const parts = [
+        partLabel,
         progress.total !== null
           ? t("jobs.progress", {
               done: formatBytes(progress.downloaded, lang),
@@ -68,15 +83,23 @@ export function JobRow({ job }: { job: Job }) {
       ];
       if (progress.speed) parts.push(t("jobs.speed", { speed: formatBytes(progress.speed, lang) }));
       if (progress.eta !== null) parts.push(t("jobs.eta", { time: formatDuration(progress.eta) }));
-      line = parts.join(" · ");
-      bar = progress.total ? progress.downloaded / progress.total : null;
+      line = parts.filter(Boolean).join(" · ");
+      bar = progress.total ? overall(progress.downloaded / progress.total) : null;
       break;
     }
     case "processing": {
       const name = progress.postprocessor ?? "";
       const key = name in PP_KEY ? PP_KEY[name as keyof typeof PP_KEY] : "other";
-      line = t(`jobs.pp.${key}`);
-      bar = null;
+      if (key === "normalize" && part) {
+        line = t("jobs.pp.normalize", { part: part.n, parts: part.of });
+        bar = overall(progress.ratio ?? 0);
+      } else if (key === "concat") {
+        line = t("jobs.pp.concat");
+        bar = progress.ratio;
+      } else {
+        line = [partLabel, t(`jobs.pp.${key}`)].filter(Boolean).join(" · ");
+        bar = part ? overall(1) : null;
+      }
       break;
     }
     case "done":
@@ -95,7 +118,7 @@ export function JobRow({ job }: { job: Job }) {
       break;
   }
 
-  const Icon = request.options.mode === "audioOnly" ? Music : FileVideo;
+  const Icon = merge ? ListVideo : request.options.mode === "audioOnly" ? Music : FileVideo;
   const tone = status === "failed" ? styles.bad : status === "done" ? styles.ok : styles.muted;
 
   return (
@@ -131,6 +154,28 @@ export function JobRow({ job }: { job: Job }) {
         </div>
         {bar !== undefined && <ProgressBar value={bar} />}
         {showDetails && job.error && <pre className={styles.details}>{job.error.message}</pre>}
+        {job.skipped.length > 0 && (
+          <div className={`${styles.line} ${styles.warn}`}>
+            <CircleAlert size={14} />
+            <span>{t("jobs.skippedParts", { count: job.skipped.length })}</span>
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={() => setShowSkipped((v) => !v)}
+            >
+              {showSkipped ? t("jobs.hideDetails") : t("jobs.details")}
+            </button>
+          </div>
+        )}
+        {showSkipped && (
+          <ul className={styles.skipped}>
+            {job.skipped.map((s, i) => (
+              <li key={i}>
+                {s.title} — {t(`downloadErrors.${s.reason}`)}
+              </li>
+            ))}
+          </ul>
+        )}
         {error && <div className={`${styles.line} ${styles.bad}`}>{error}</div>}
       </div>
 

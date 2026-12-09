@@ -33,3 +33,46 @@
   color: var(--text);
   font-weight: 600;
 }
+
+/* Плейлист: заголовок с итогом, под ним — его задачи. */
+.group + .group,
+.group + li,
+li + .group {
+  border-top: 1px solid var(--border);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.groupTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.groupSummary {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.groupList {
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}

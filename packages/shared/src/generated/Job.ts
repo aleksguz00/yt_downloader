@@ -3,5 +3,10 @@ import type { DownloadRequest } from "./DownloadRequest";
 import type { JobError } from "./JobError";
 import type { JobProgress } from "./JobProgress";
 import type { JobStatus } from "./JobStatus";
+import type { SkippedPart } from "./SkippedPart";
 
-export type Job = { id: number, request: DownloadRequest, status: JobStatus, progress: JobProgress, outputPath: string | null, error: JobError | null, createdAt: number, };
+export type Job = { id: number, request: DownloadRequest, status: JobStatus, progress: JobProgress, outputPath: string | null, error: JobError | null, 
+/**
+ * Видео плейлиста, которые не вошли в склеенный файл, — с причиной (PL-7).
+ */
+skipped: Array<SkippedPart>, createdAt: number, };

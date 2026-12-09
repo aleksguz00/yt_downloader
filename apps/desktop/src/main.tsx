@@ -11,6 +11,7 @@ import { BatchProvider } from "./state/BatchProvider";
 import { DepsProvider } from "./state/DepsProvider";
 import { JobsProvider } from "./state/JobsProvider";
 import { LinksProvider } from "./state/LinksProvider";
+import { PlaylistProvider } from "./state/PlaylistProvider";
 import { SettingsProvider } from "./state/SettingsProvider";
 
 installGlobalErrorLogging();
@@ -23,13 +24,15 @@ createRoot(root).render(
     <SettingsProvider>
       <DepsProvider>
         <JobsProvider>
-          <LinksProvider>
-            <BatchProvider>
-              <AppUpdateProvider>
-                <App />
-              </AppUpdateProvider>
-            </BatchProvider>
-          </LinksProvider>
+          <PlaylistProvider>
+            <LinksProvider>
+              <BatchProvider>
+                <AppUpdateProvider>
+                  <App />
+                </AppUpdateProvider>
+              </BatchProvider>
+            </LinksProvider>
+          </PlaylistProvider>
         </JobsProvider>
       </DepsProvider>
     </SettingsProvider>

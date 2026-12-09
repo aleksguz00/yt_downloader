@@ -31,7 +31,9 @@ pub struct ToolPaths {
     pub cache_dir: Option<PathBuf>,
 }
 
-const PROBE_TIMEOUT: Duration = Duration::from_secs(90);
+/// Сведения о ссылке. С запасом: состав большого плейлиста (тысячи видео) yt-dlp получает
+/// страницами по 100, это может занять пару минут.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Общие аргументы: не читать пользовательский конфиг yt-dlp (поведение должно быть
 /// предсказуемым), без цветов, пути к ffmpeg и Deno.
@@ -144,6 +146,75 @@ pub struct VideoInfo {
     pub audio_tracks: Vec<AudioTrack>,
 }
 
+/// Видео в составе плейлиста. Из `--flat-playlist`: без форматов и точной даты —
+/// зато весь состав приходит за секунды, а не по ~4 с на видео.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlaylistEntry {
+    /// Номер в плейлисте, с 1.
+    pub index: u32,
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub channel: Option<String>,
+    /// Секунды.
+    pub duration: Option<f64>,
+    pub thumbnail: Option<String>,
+    /// Примерное время публикации (unix, секунды) — YouTube в списке пишет только
+    /// «3 года назад». Годится для сортировки, но не для имени файла.
+    #[ts(type = "number | null")]
+    pub approx_timestamp: Option<i64>,
+    /// Почему это видео не скачать (приватное, удалённое, трансляция…); `None` — можно.
+    pub problem: Option<DownloadErrorKind>,
+}
+
+/// Плейлист (или лента канала) — PL-1, PL-2.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlaylistInfo {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub channel: Option<String>,
+    pub thumbnail: Option<String>,
+    pub entries: Vec<PlaylistEntry>,
+}
+
+/// Что лежит по ссылке: одно видео или плейлист.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum LinkInfo {
+    Video(VideoInfo),
+    Playlist(PlaylistInfo),
+}
+
+#[derive(Deserialize)]
+struct RawThumbnail {
+    url: Option<String>,
+    width: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct RawEntry {
+    #[serde(rename = "_type")]
+    kind: Option<String>,
+    ie_key: Option<String>,
+    id: Option<String>,
+    url: Option<String>,
+    title: Option<String>,
+    channel: Option<String>,
+    uploader: Option<String>,
+    duration: Option<f64>,
+    #[serde(default)]
+    thumbnails: Vec<RawThumbnail>,
+    timestamp: Option<i64>,
+    availability: Option<String>,
+    live_status: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct RawInfo {
     #[serde(rename = "_type")]
@@ -160,6 +231,11 @@ struct RawInfo {
     live_status: Option<String>,
     #[serde(default)]
     formats: Vec<RawFormat>,
+    #[serde(default)]
+    thumbnails: Vec<RawThumbnail>,
+    /// Только у плейлиста; `null` — элементы, которые yt-dlp не смог разобрать.
+    #[serde(default)]
+    entries: Vec<Option<RawEntry>>,
 }
 
 #[derive(Deserialize)]
@@ -192,14 +268,93 @@ fn audio_codec(acodec: &str) -> AudioCodec {
     }
 }
 
-fn parse_info(json: &str, url: &str) -> Result<VideoInfo> {
+/// Превью для списка: самое маленькое не уже 240 px (в списке оно ~120–180 px),
+/// иначе самое большое из имеющихся.
+fn pick_thumbnail(thumbs: &[RawThumbnail]) -> Option<String> {
+    let with_url = || thumbs.iter().filter(|t| t.url.is_some());
+    with_url()
+        .filter(|t| t.width.is_some_and(|w| w >= 240))
+        .min_by_key(|t| t.width)
+        .or_else(|| with_url().max_by_key(|t| t.width.unwrap_or(0)))
+        .and_then(|t| t.url.clone())
+}
+
+/// Заглушки, которыми YouTube заменяет в плейлисте недоступные видео.
+const UNAVAILABLE_TITLES: [&str; 3] = ["[Private video]", "[Deleted video]", "[Unavailable video]"];
+
+fn entry_problem(e: &RawEntry) -> Option<DownloadErrorKind> {
+    use DownloadErrorKind::*;
+    if e.title
+        .as_deref()
+        .is_some_and(|t| UNAVAILABLE_TITLES.contains(&t))
+    {
+        return Some(Unavailable);
+    }
+    if e.kind.as_deref() == Some("playlist")
+        || e.ie_key
+            .as_deref()
+            .is_some_and(|k| k.ends_with("Tab") || k == "YoutubePlaylist")
+    {
+        return Some(Playlist);
+    }
+    match e.availability.as_deref() {
+        Some("private") => return Some(Unavailable),
+        Some("needs_auth" | "subscriber_only" | "premium_only") => return Some(LoginRequired),
+        _ => {}
+    }
+    matches!(e.live_status.as_deref(), Some("is_live" | "is_upcoming")).then_some(Live)
+}
+
+fn parse_playlist(raw: RawInfo, url: &str) -> PlaylistInfo {
+    let entries = raw
+        .entries
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let id = e.id.clone().unwrap_or_default();
+            // Ссылка на видео: из элемента, иначе (YouTube) — по id.
+            let url = e
+                .url
+                .clone()
+                .filter(|u| u.starts_with("http"))
+                .or_else(|| {
+                    (e.ie_key.as_deref() == Some("Youtube") && !id.is_empty())
+                        .then(|| format!("https://www.youtube.com/watch?v={id}"))
+                })?;
+            Some((e, id, url))
+        })
+        .enumerate()
+        .map(|(i, (e, id, url))| PlaylistEntry {
+            index: u32::try_from(i + 1).unwrap_or(u32::MAX),
+            problem: entry_problem(&e),
+            title: e.title.unwrap_or_else(|| url.clone()),
+            channel: e.channel.or(e.uploader),
+            duration: e.duration,
+            thumbnail: pick_thumbnail(&e.thumbnails),
+            approx_timestamp: e.timestamp,
+            id,
+            url,
+        })
+        .collect();
+    PlaylistInfo {
+        id: raw.id.unwrap_or_default(),
+        url: raw.webpage_url.unwrap_or_else(|| url.to_owned()),
+        title: raw.title.unwrap_or_else(|| url.to_owned()),
+        channel: raw.channel.or(raw.uploader),
+        thumbnail: pick_thumbnail(&raw.thumbnails),
+        entries,
+    }
+}
+
+fn parse_link(json: &str, url: &str) -> Result<LinkInfo> {
     let raw: RawInfo = serde_json::from_str(json)?;
     if raw.kind.as_deref() == Some("playlist") {
-        return Err(Error::Download {
-            kind: DownloadErrorKind::Playlist,
-            message: "this link is a playlist".into(),
-        });
+        return Ok(LinkInfo::Playlist(parse_playlist(raw, url)));
     }
+    parse_video(raw, url).map(LinkInfo::Video)
+}
+
+fn parse_video(raw: RawInfo, url: &str) -> Result<VideoInfo> {
     if matches!(raw.live_status.as_deref(), Some("is_live" | "is_upcoming")) {
         return Err(Error::Download {
             kind: DownloadErrorKind::Live,
@@ -256,11 +411,14 @@ fn parse_info(json: &str, url: &str) -> Result<VideoInfo> {
     })
 }
 
-/// Сведения о видео по ссылке: название, превью, доступные форматы.
-pub async fn probe(paths: &ToolPaths, url: &str) -> Result<VideoInfo> {
+/// Сведения по ссылке: видео (название, превью, форматы) или состав плейлиста.
+pub async fn probe_link(paths: &ToolPaths, url: &str) -> Result<LinkInfo> {
     let mut cmd = command(paths);
-    // --flat-playlist: если это плейлист, не вытаскивать данные каждого видео (медленно).
-    cmd.args(["-J", "--flat-playlist", "--", url])
+    // --flat-playlist: у плейлиста — только список видео, без запроса по каждому (медленно).
+    // approximate_date: примерная дата у видео плейлиста («3 года назад») — для сортировки.
+    cmd.args(["-J", "--flat-playlist"])
+        .args(["--extractor-args", "youtubetab:approximate_date"])
+        .args(["--", url])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let output = tokio::time::timeout(PROBE_TIMEOUT, cmd.output())
@@ -272,7 +430,25 @@ pub async fn probe(paths: &ToolPaths, url: &str) -> Result<VideoInfo> {
             &output.stderr,
         ))));
     }
-    parse_info(&String::from_utf8_lossy(&output.stdout), url)
+    parse_link(&String::from_utf8_lossy(&output.stdout), url)
+}
+
+/// Сведения об одном видео; плейлист — ошибка [`DownloadErrorKind::Playlist`].
+pub async fn probe(paths: &ToolPaths, url: &str) -> Result<VideoInfo> {
+    probe_link(paths, url).await?.into_video()
+}
+
+impl LinkInfo {
+    /// Видео; плейлист — ошибка [`DownloadErrorKind::Playlist`].
+    pub fn into_video(self) -> Result<VideoInfo> {
+        match self {
+            Self::Video(info) => Ok(info),
+            Self::Playlist(_) => Err(Error::Download {
+                kind: DownloadErrorKind::Playlist,
+                message: "this link is a playlist".into(),
+            }),
+        }
+    }
 }
 
 // ---------- Скачивание ----------
@@ -356,6 +532,15 @@ pub async fn download(
     })?;
     if let Some(pid) = child.id() {
         on_spawn(pid);
+    }
+    // Отмену могли нажать ещё до запуска: копия приёмника (склейка плейлиста передаёт
+    // её каждой части) о прошлых изменениях через changed() не узнает.
+    if *cancel.borrow() {
+        if let Some(pid) = child.id() {
+            process::kill_tree(pid);
+        }
+        let _ = child.wait().await;
+        return Err(Failure::Canceled);
     }
     let mut out = BufReader::new(child.stdout.take().expect("piped")).split(b'\n');
     let mut err = BufReader::new(child.stderr.take().expect("piped")).split(b'\n');
@@ -474,6 +659,10 @@ pub fn cleanup_partials(dir: &Path, base: &str) {
 mod tests {
     use super::*;
 
+    fn parse_info(json: &str, url: &str) -> Result<VideoInfo> {
+        parse_link(json, url)?.into_video()
+    }
+
     #[test]
     fn parses_info_and_filters_formats() {
         let json = r#"{
@@ -520,6 +709,53 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn parses_flat_playlist() {
+        // Сокращённый реальный вывод `yt-dlp -J --flat-playlist` (+ approximate_date).
+        let json = r#"{
+            "_type": "playlist", "id": "PL1", "title": "Course", "channel": "Ch",
+            "webpage_url": "https://www.youtube.com/playlist?list=PL1",
+            "thumbnails": [{"url": "https://i/pl.jpg", "width": 336}],
+            "entries": [
+                {"_type": "url", "ie_key": "Youtube", "id": "aaaaaaaaaaa",
+                 "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "title": "One",
+                 "duration": 3359, "timestamp": 1386633600, "channel": "Ch",
+                 "thumbnails": [
+                    {"url": "https://i/s.jpg", "width": 168},
+                    {"url": "https://i/m.jpg", "width": 246},
+                    {"url": "https://i/l.jpg", "width": 336}
+                 ]},
+                null,
+                {"_type": "url", "ie_key": "Youtube", "id": "bbbbbbbbbbb",
+                 "url": "https://www.youtube.com/watch?v=bbbbbbbbbbb", "title": "[Private video]",
+                 "duration": null, "thumbnails": []},
+                {"_type": "url", "ie_key": "Youtube", "id": "ccccccccccc", "title": "Soon",
+                 "live_status": "is_upcoming"},
+                {"_type": "url", "ie_key": "YoutubeTab", "id": "PL2",
+                 "url": "https://www.youtube.com/playlist?list=PL2", "title": "Nested"}
+            ]
+        }"#;
+        let LinkInfo::Playlist(pl) = parse_link(json, "u").unwrap() else {
+            panic!("expected a playlist");
+        };
+        assert_eq!(
+            (pl.title.as_str(), pl.channel.as_deref()),
+            ("Course", Some("Ch"))
+        );
+        assert_eq!(pl.thumbnail.as_deref(), Some("https://i/pl.jpg"));
+        let e = &pl.entries;
+        assert_eq!(e.len(), 4, "null entry skipped");
+        assert_eq!((e[0].index, e[0].duration), (1, Some(3359.0)));
+        assert_eq!(e[0].thumbnail.as_deref(), Some("https://i/m.jpg"));
+        assert_eq!(e[0].approx_timestamp, Some(1386633600));
+        assert_eq!(e[0].problem, None);
+        assert_eq!(e[1].problem, Some(DownloadErrorKind::Unavailable));
+        // Ссылки нет — собирается по id.
+        assert_eq!(e[2].url, "https://www.youtube.com/watch?v=ccccccccccc");
+        assert_eq!(e[2].problem, Some(DownloadErrorKind::Live));
+        assert_eq!(e[3].problem, Some(DownloadErrorKind::Playlist));
     }
 
     #[test]

@@ -35,6 +35,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     jobs,
     activeCount: jobs.filter((j) => isActive(j.status)).length,
     add: api.jobsAdd,
+    addMany: api.jobsAddMany,
     cancel: api.jobsCancel,
     retry: api.jobsRetry,
     remove: api.jobsRemove,

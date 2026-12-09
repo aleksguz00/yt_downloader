@@ -4,12 +4,14 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { availableHeights, chooseHeight } from "../lib/estimate";
 import { type LinksDraft, LinksContext } from "./links-context";
+import { usePlaylist } from "./playlist-context";
 import { useSettings } from "./settings-context";
 
 const EMPTY: LinksDraft = { url: "", probe: { state: "idle" }, dir: null, name: "" };
 
 export function LinksProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
+  const playlist = usePlaylist();
   const [draft, setDraft] = useState<LinksDraft>(EMPTY);
   // Ответ на старый запрос (ссылку уже сменили) не должен перетереть новый.
   const requestId = useRef(0);
@@ -23,8 +25,15 @@ export function LinksProvider({ children }: { children: ReactNode }) {
       setDraft({ ...EMPTY, url: trimmed, probe: { state: "loading" } });
       api
         .probeUrl(trimmed)
-        .then((info) => {
+        .then((link) => {
           if (id !== requestId.current) return;
+          // Плейлист открывается своим видом; поле ссылки освобождается для следующей.
+          if (link.kind === "playlist") {
+            setDraft(EMPTY);
+            playlist.open(link, { kind: "links" });
+            return;
+          }
+          const info = link;
           const options = {
             mode: defaults.mode,
             maxHeight:
@@ -42,7 +51,7 @@ export function LinksProvider({ children }: { children: ReactNode }) {
           setDraft((d) => ({ ...d, probe: { state: "error", error } }));
         });
     },
-    [defaults],
+    [defaults, playlist],
   );
 
   const value = {

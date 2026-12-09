@@ -49,6 +49,8 @@
 | `cargo test --workspace` | тесты Rust (заодно перегенерирует TS-типы) |
 | `cargo test -p ytd-core -- --ignored --nocapture` | настоящая установка компонентов с GitHub во временную папку (~190 МБ трафика) |
 | `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением; Linux и Windows) |
+| `cargo test -p ytd-core real_playlist -- --ignored --nocapture` | настоящий плейлист: состав, имя по шаблону с `{date}`, повторный запуск (PL-8), склейка в mp3 |
+| `cargo test -p ytd-core real_merge -- --ignored --nocapture` | склейка заранее подготовленных частей через ffmpeg приложения (без сети) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
 | `cargo fmt --all` | форматирование Rust |
 
@@ -74,22 +76,27 @@ crates/core/src/          ядро (без Tauri)
   process.rs              запуск внешних программ (без shell, без окна консоли на Windows)
   http.rs                 общий HTTP-клиент (reqwest + rustls/ring)
   fsutil.rs               атомарная запись, безопасный join путей из архивов
-  naming.rs               санитизация имён файлов (Windows/Linux), «Имя (1)»
-  ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (probe, download), format.rs
+  naming.rs               санитизация имён файлов (Windows/Linux), «Имя (1)», шаблоны имён плейлиста
+  playlist.rs             план плейлиста: папка и итоговые имена файлов (для предпросмотра)
+  merge.rs                склейка плейлиста: ffprobe, совместимость частей, главы, запуск ffmpeg
+  ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (probe_link — видео или
+                          плейлист, download), format.rs
                           (аргументы выбора формата), progress.rs (разбор прогресса), errors.rs
-  jobs.rs                 очередь загрузок DownloadQueue; JobEnv — связь с приложением
+  jobs.rs                 очередь загрузок DownloadQueue (в т. ч. склейка плейлиста); JobEnv — связь с приложением
   deps/                   менеджер yt-dlp/ffmpeg/Deno: platform.rs (что качать), github.rs,
                           download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
 apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
                           deps.rs (команды компонентов + фоновая проверка обновлений),
-                          jobs.rs (предпросмотр ссылки, команды очереди, события jobs:*),
+                          jobs.rs (предпросмотр ссылки, план плейлиста, команды очереди, события jobs:*),
                           app_update.rs (обновление самого приложения, события app-update:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
   lib/links.ts            разбор вставленного текста в список ссылок, ключ повтора видео
+  lib/playlist.ts         плейлист: сортировка, диапазон «1-10, 15», шаблоны имён
   state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
                           очередь загрузок (JobsProvider), черновик «Ссылок» (LinksProvider),
-                          список ссылок (BatchProvider), обновление приложения (AppUpdateProvider)
+                          список ссылок (BatchProvider), открытый плейлист (PlaylistProvider),
+                          обновление приложения (AppUpdateProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)

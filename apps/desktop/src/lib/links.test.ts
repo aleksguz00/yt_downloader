@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { linkKey, parseLinks } from "./links";
+import { linkKey, parseLinks, playlistUrlOf } from "./links";
 
 describe("parseLinks", () => {
   it("finds links separated by newlines, spaces, commas and junk", () => {
@@ -83,5 +83,26 @@ describe("linkKey", () => {
       linkKey("https://example.com/video"),
     );
     expect(linkKey("https://example.com/a?x=1")).not.toBe(linkKey("https://example.com/a?x=2"));
+  });
+});
+
+describe("playlistUrlOf", () => {
+  it("turns a video opened from a playlist into the playlist link", () => {
+    expect(
+      playlistUrlOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc_123&index=3"),
+    ).toBe("https://www.youtube.com/playlist?list=PLabc_123");
+    expect(playlistUrlOf("https://youtu.be/dQw4w9WgXcQ?list=PLx")).toBe(
+      "https://www.youtube.com/playlist?list=PLx",
+    );
+  });
+
+  it("ignores links without a list, mixes and personal lists", () => {
+    expect(playlistUrlOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBeNull();
+    expect(
+      playlistUrlOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ"),
+    ).toBeNull();
+    expect(playlistUrlOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=WL")).toBeNull();
+    expect(playlistUrlOf("https://example.com/watch?list=PLx")).toBeNull();
+    expect(playlistUrlOf("not a url")).toBeNull();
   });
 });

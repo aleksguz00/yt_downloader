@@ -10,6 +10,15 @@ speed: number | null,
  */
 eta: number | null, 
 /**
- * Текущий этап постобработки yt-dlp: Merger, VideoRemuxer, ExtractAudio…
+ * Текущий этап постобработки: от yt-dlp (Merger, VideoRemuxer, ExtractAudio…)
+ * или склейки плейлиста (Normalize — перекодирование части, Concat — склейка).
  */
-postprocessor: string | null, };
+postprocessor: string | null, 
+/**
+ * Склейка плейлиста: какое видео сейчас (с 1) и сколько их всего.
+ */
+part: number | null, parts: number | null, 
+/**
+ * Доля готовности этапа обработки при склейке, 0…1.
+ */
+ratio: number | null, };

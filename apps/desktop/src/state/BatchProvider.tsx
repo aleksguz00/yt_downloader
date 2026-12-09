@@ -48,7 +48,13 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     commit(current.map((i) => (ids.has(i.id) ? { ...i, probe: { state: "loading" } } : i)));
     for (const item of start) {
       api.probeUrl(item.url).then(
-        (info) => finish(item.id, { state: "ready", info }),
+        (link) =>
+          finish(
+            item.id,
+            link.kind === "video"
+              ? { state: "ready", info: link }
+              : { state: "playlist", info: link },
+          ),
         (error: unknown) => finish(item.id, { state: "error", error }),
       );
     }

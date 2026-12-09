@@ -82,3 +82,22 @@ export function parseLinks(text: string): ParsedLinks {
   }
   return { urls, duplicates };
 }
+
+/**
+ * Ссылка на видео, открытое из плейлиста (`watch?v=…&list=…`), → ссылка на весь плейлист.
+ * `null` — плейлиста нет или его не открыть списком: миксы (`RD…`) YouTube собирает
+ * на лету, «Смотреть позже» (`WL`) и «Понравившиеся» (`LL`) требуют входа.
+ */
+export function playlistUrlOf(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase().replace(/^(?:www\.|m\.|music\.)/, "");
+  const list = u.searchParams.get("list");
+  if (!list || !(YOUTUBE_HOSTS.has(host) || host === "youtu.be")) return null;
+  if (/^(?:RD|WL$|LL$)/.test(list)) return null;
+  return `https://www.youtube.com/playlist?list=${encodeURIComponent(list)}`;
+}

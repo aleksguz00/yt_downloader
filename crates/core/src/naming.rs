@@ -1,7 +1,11 @@
-//! Имена файлов: безопасные для Linux и Windows, без конфликтов (DL-5, DL-7).
+//! Имена файлов: безопасные для Linux и Windows, без конфликтов (DL-5, DL-7),
+//! шаблоны имён для плейлистов (PL-4).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// Лимит длины имени без расширения, в байтах UTF-8. Файловые системы ограничивают
 /// имя 255 байтами; кириллица — 2 байта на символ, плюс запас на « (12)» и расширение.
@@ -78,6 +82,71 @@ pub fn unique_path(dir: &Path, base: &str, ext: &str, reserved: &HashSet<PathBuf
         .expect("infinite iterator")
 }
 
+/// Имя файла видео из плейлиста по шаблону (PL-4). Переменные: `{n}` — номер по порядку
+/// **после** сортировки, `{title}`, `{channel}`, `{date}` (ГГГГ-ММ-ДД), `{id}`, `{playlist}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NameTemplate {
+    pub template: String,
+    pub number: u32,
+    /// Цифр в номере (ведущие нули): 3 → `007`; 0 или 1 — без нулей.
+    pub width: u8,
+    pub playlist: String,
+    pub channel: Option<String>,
+    pub video_id: Option<String>,
+    /// Точная дата публикации `ГГГГ-ММ-ДД`. В составе плейлиста её нет — очередь узнаёт
+    /// её перед скачиванием, если шаблон её использует.
+    pub upload_date: Option<String>,
+}
+
+impl NameTemplate {
+    pub fn uses_date(&self) -> bool {
+        self.template.contains("{date}")
+    }
+
+    /// Имя без расширения, ещё не санитизированное. Неизвестная переменная остаётся как есть;
+    /// `{date}` без даты — тоже (так её видно в предпросмотре).
+    pub fn render(&self, title: &str) -> String {
+        let template = if self.template.trim().is_empty() {
+            "{title}"
+        } else {
+            &self.template
+        };
+        let width = usize::from(self.width);
+        let mut out = String::with_capacity(template.len() + title.len());
+        let mut rest = template;
+        while let Some(start) = rest.find('{') {
+            out.push_str(&rest[..start]);
+            let tail = &rest[start..];
+            let Some(end) = tail.find('}') else {
+                out.push_str(tail);
+                rest = "";
+                break;
+            };
+            let var = &tail[1..end];
+            let value = match var {
+                "n" => Some(format!("{:0width$}", self.number)),
+                "title" => Some(title.to_owned()),
+                "channel" => Some(self.channel.clone().unwrap_or_default()),
+                "date" => self.upload_date.clone(),
+                "id" => Some(self.video_id.clone().unwrap_or_default()),
+                "playlist" => Some(self.playlist.clone()),
+                _ => None,
+            };
+            out.push_str(value.as_deref().unwrap_or(&tail[..=end]));
+            rest = &tail[end + 1..];
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// Готовое безопасное имя файла без расширения.
+    pub fn file_name(&self, title: &str) -> String {
+        sanitize_file_name(&self.render(title))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,5 +200,45 @@ mod tests {
 
         reserved.insert(d.join("v (1).mp4"));
         assert_eq!(unique_path(d, "v", "mp4", &reserved), d.join("v (2).mp4"));
+    }
+
+    fn template(t: &str) -> NameTemplate {
+        NameTemplate {
+            template: t.into(),
+            number: 7,
+            width: 2,
+            playlist: "Курс: Rust".into(),
+            channel: Some("Канал".into()),
+            video_id: Some("abc".into()),
+            upload_date: None,
+        }
+    }
+
+    #[test]
+    fn renders_template_variables() {
+        assert_eq!(template("{n} - {title}").render("Урок"), "07 - Урок");
+        assert_eq!(
+            template("{playlist} [{id}] {channel}").render("x"),
+            "Курс: Rust [abc] Канал"
+        );
+        let mut t = template("{n}");
+        t.width = 0;
+        assert_eq!(t.render("x"), "7");
+        t.width = 3;
+        assert_eq!(t.render("x"), "007");
+        // Пустой шаблон — название; неизвестные и незакрытые скобки — как есть.
+        assert_eq!(template("  ").render("Урок"), "Урок");
+        assert_eq!(template("{x} {title} {").render("Урок"), "{x} Урок {");
+    }
+
+    #[test]
+    fn date_is_kept_until_known_and_names_are_sanitized() {
+        let mut t = template("{date} {title}");
+        assert!(t.uses_date());
+        assert_eq!(t.render("a"), "{date} a");
+        t.upload_date = Some("2012-12-28".into());
+        assert_eq!(t.render("a"), "2012-12-28 a");
+        // Двоеточие из названия плейлиста недопустимо в Windows.
+        assert_eq!(template("{playlist}/{n}").file_name("x"), "Курс- Rust-07");
     }
 }

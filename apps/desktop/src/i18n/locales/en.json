@@ -15,9 +15,15 @@
     },
     "links": {
       "title": "Download by link",
-      "placeholder": "Paste a YouTube video link — or several at once",
+      "placeholder": "Paste a video, playlist or channel link",
+      "hints": {
+        "title": "What you can paste",
+        "video": "A video link — choose quality, format, folder and file name.",
+        "playlist": "A playlist or channel link — you get its videos: pick the ones you need, set the order and file names, or merge everything into one file with chapters.",
+        "several": "Several links at once — they form a list with shared settings and a “Download all” button."
+      },
       "show": "Show",
-      "loading": "Fetching video info…",
+      "loading": "Getting link info…",
       "needComponents": "Downloading needs the yt-dlp and ffmpeg components.",
       "openComponents": "Install",
       "views": "{{count}} views",
@@ -60,14 +66,86 @@
         "sizePartial": "Size ≈ {{size}} (not known for every video)",
         "clear": "Clear",
         "downloadAll": "Download all ({{count}})",
-        "partlyQueued": "Queued: {{queued}}. Videos with errors stayed in the list: {{left}}"
+        "partlyQueued": "Queued: {{queued}}. Videos with errors and playlists stay in the list: {{left}}",
+        "playlist": "Playlist · videos: {{count}}",
+        "openPlaylist": "Open playlist"
       }
+    },
+    "playlist": {
+      "title": "Playlist",
+      "videos": "videos: {{count}}",
+      "close": "Close",
+      "settings": "How to download",
+      "output": "Save as",
+      "outputFiles": "Separate files",
+      "outputMerge": "One file",
+      "mergeHint": "Each video becomes a chapter with its title. If videos differ in quality or format, they have to be re-encoded before merging — this can take a long time.",
+      "subfolder": "Into a subfolder named after the playlist",
+      "names": "File names",
+      "preset": {
+        "numberTitle": "Number and title: “01 - Title”",
+        "title": "Title, as on YouTube",
+        "number": "Number only: “01”",
+        "custom": "Custom template…"
+      },
+      "presetShort": {
+        "numberTitle": "“01 - Title”",
+        "title": "titles as on YouTube",
+        "number": "“01”, “02”…",
+        "custom": "custom template"
+      },
+      "pad": "Leading zeros: 01, 02… (keeps files sorted)",
+      "vars": "Variables: {{vars}}. Number {n} follows the order of the list below.",
+      "dateHint": "{date} is the upload date; the app looks it up before downloading each video.",
+      "selectAll": "Select all",
+      "selected": "{{count}} of {{total}} selected",
+      "unavailableCount": "unavailable: {{count}}",
+      "range": "Numbers: 1-10, 15",
+      "rangeHint": "Select videos by their playlist numbers: “1-10, 15, 20-”",
+      "rangeApply": "Select",
+      "rangeError": "Could not read the numbers. Example: 1-10, 15, 20-",
+      "sort": "Download order",
+      "sorts": {
+        "original": "Playlist order",
+        "reverse": "Reversed",
+        "title": "By title",
+        "duration": "By duration",
+        "date": "By date (approximate)",
+        "manual": "Custom order"
+      },
+      "asc": "Ascending",
+      "desc": "Descending",
+      "drag": "Drag to reorder (or use ↑↓ keys)",
+      "exists": "Already downloaded",
+      "existsHint": "A file with this name is already in the folder — the video will be skipped",
+      "existingCount": "already downloaded: {{count}}",
+      "problem": {
+        "unavailable": "Unavailable",
+        "live": "Live stream",
+        "loginRequired": "Sign-in needed",
+        "playlist": "Playlist"
+      },
+      "duration": "Duration: {{time}}",
+      "durationPartial": "Duration: {{time}} (not known for every video)",
+      "download": "Download ({{count}})",
+      "downloadMerged": "Download and merge ({{count}})",
+      "nothingSelected": "Select the videos to download",
+      "empty": "The playlist has no videos",
+      "openFull": "Open the whole playlist",
+      "openFullHint": "This video was opened from a playlist — open the whole playlist to pick several videos"
     },
     "queue": {
       "title": "Downloads",
       "empty": "No downloads yet.",
       "goLinks": "Download by link",
-      "clearFinished": "Clear finished"
+      "clearFinished": "Clear finished",
+      "group": "Playlist “{{title}}”",
+      "groupDone": "{{count}} of {{total}} done",
+      "groupExisting": "already there: {{count}}",
+      "groupUnavailable": "unavailable: {{count}}",
+      "groupFailed": "errors: {{count}}",
+      "groupCanceled": "canceled: {{count}}",
+      "groupActive": "in progress: {{count}}"
     },
     "account": {
       "title": "Account",
@@ -235,6 +313,8 @@
       "merger": "Merging video and audio…",
       "remux": "Converting to the chosen format…",
       "extractAudio": "Converting audio…",
+      "normalize": "Re-encoding video {{part}} of {{parts}} for merging…",
+      "concat": "Merging into one file…",
       "other": "Processing…"
     },
     "cancel": "Cancel",
@@ -246,14 +326,17 @@
     "hideDetails": "Hide",
     "updateAndRetry": "Update yt-dlp and retry",
     "updating": "Updating…",
-    "waitDownloads": "Wait for other downloads to finish"
+    "waitDownloads": "Wait for other downloads to finish",
+    "part": "Video {{part}} of {{parts}}",
+    "skippedParts": "Unavailable videos skipped: {{count}}"
   },
   "downloadErrors": {
     "invalidUrl": "Link not recognized — a YouTube video link is needed",
     "unavailable": "Video unavailable: removed, private or restricted by the author",
     "ageRestricted": "Age-restricted video — signing in is required (coming later)",
     "loginRequired": "YouTube requires signing in (coming later)",
-    "playlist": "This is a playlist — playlist downloads are coming in a future version",
+    "playlist": "This is a playlist — open it on the Links page to choose videos",
+    "playlistUnavailable": "The playlist is private or does not exist. Private playlists will open after signing in (coming later)",
     "live": "Live streams and premieres are not supported yet",
     "formatUnavailable": "The requested format is unavailable — try another quality",
     "extractorBroken": "YouTube changed something — updating yt-dlp usually helps",
@@ -261,6 +344,7 @@
     "disk": "Could not write the file: no space or no access to the folder",
     "ffmpegMissing": "ffmpeg not found — install it in Components",
     "toolsMissing": "Required components are not installed — open Components",
+    "mergeFailed": "Could not merge the videos into one file",
     "unknown": "Could not download the video"
   },
   "appUpdate": {

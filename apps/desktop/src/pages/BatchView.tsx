@@ -12,6 +12,7 @@ import {
   Download,
   Film,
   FolderOpen,
+  ListVideo,
   LoaderCircle,
   RefreshCw,
   RotateCcw,
@@ -35,6 +36,7 @@ import {
 import { useErrorText } from "../lib/useErrorText";
 import { type BatchItem, itemMode, useBatch } from "../state/batch-context";
 import { useJobs } from "../state/jobs-context";
+import { usePlaylist } from "../state/playlist-context";
 import { useSettings } from "../state/settings-context";
 import styles from "./BatchView.module.css";
 
@@ -60,7 +62,9 @@ export function BatchView() {
   const anyAudio = modes.some((m) => m === "audioOnly");
 
   const failed = items.filter((i) => i.probe.state === "error");
-  const targets = items.filter((i) => i.probe.state !== "error");
+  // Плейлисты качаются со своей страницы (BATCH-6) — «Скачать всё» их не трогает.
+  const playlists = items.filter((i) => i.probe.state === "playlist");
+  const targets = items.filter((i) => i.probe.state !== "error" && i.probe.state !== "playlist");
 
   // Одно и то же видео по ссылкам, которые не удалось распознать как повтор заранее
   // (например, короткая ссылка другого сервиса), — подсвечиваем после получения сведений.
@@ -128,11 +132,14 @@ export function BatchView() {
     setAdding(false);
     if (failure !== null) {
       setError(errorText(failure));
-    } else if (failed.length === 0) {
+    } else if (failed.length === 0 && playlists.length === 0) {
       void navigate("/queue");
     } else {
       setMessage(
-        t("pages.links.batch.partlyQueued", { queued: queued.length, left: failed.length }),
+        t("pages.links.batch.partlyQueued", {
+          queued: queued.length,
+          left: failed.length + playlists.length,
+        }),
       );
     }
   };
@@ -328,9 +335,15 @@ function ItemRow({
 }) {
   const { t, i18n } = useTranslation();
   const batch = useBatch();
+  const playlist = usePlaylist();
   const errorText = useErrorText();
   const { probe } = item;
   const info = probe.state === "ready" ? probe.info : null;
+  const list = probe.state === "playlist" ? probe.info : null;
+  const thumbnail = info?.thumbnail ?? list?.thumbnail;
+  const title = info?.title ?? list?.title ?? item.url;
+  // Режим, имя и папка — только у видео: плейлист настраивается на своей странице.
+  const isVideo = probe.state !== "error" && probe.state !== "playlist";
   const mode = itemMode(item, options);
   const ext = mode === "audioOnly" ? options.audioFormat : options.container;
 
@@ -361,6 +374,27 @@ function ItemRow({
         </div>
       );
       break;
+    case "playlist":
+      status = (
+        <div className={styles.playlistRow}>
+          <span className={styles.muted}>
+            {t("pages.links.batch.playlist", { count: probe.info.entries.length })}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              playlist.open(
+                probe.info,
+                { kind: "batch", itemId: item.id },
+                { options, dir: batch.dir },
+              )
+            }
+          >
+            <ListVideo size={16} /> {t("pages.links.batch.openPlaylist")}
+          </button>
+        </div>
+      );
+      break;
     case "ready": {
       const size = estimateSize(probe.info, { ...options, mode });
       const parts = [
@@ -375,7 +409,7 @@ function ItemRow({
   return (
     <li className={styles.item} data-error={probe.state === "error" || undefined}>
       <div className={styles.thumb}>
-        {info?.thumbnail ? <img src={info.thumbnail} alt="" /> : <Film size={22} />}
+        {thumbnail ? <img src={thumbnail} alt="" /> : <Film size={22} />}
         {info?.duration != null && (
           <span className={styles.duration}>{formatDuration(info.duration)}</span>
         )}
@@ -383,8 +417,8 @@ function ItemRow({
 
       <div className={styles.body}>
         <div className={styles.titleRow}>
-          <span className={styles.title} title={info?.title ?? item.url}>
-            {info?.title ?? item.url}
+          <span className={styles.title} title={title}>
+            {title}
           </span>
           {repeat && (
             <span className={styles.repeat} title={t("pages.links.batch.repeatHint")}>
@@ -413,7 +447,7 @@ function ItemRow({
 
         {status}
 
-        {probe.state !== "error" && (
+        {isVideo && (
           <div className={styles.controls}>
             <select
               className={styles.modeSelect}
@@ -455,7 +489,7 @@ function ItemRow({
           </div>
         )}
 
-        {item.dir !== null && probe.state !== "error" && (
+        {item.dir !== null && isVideo && (
           <div className={styles.itemDir}>
             <code className={styles.path} title={item.dir}>
               {item.dir}

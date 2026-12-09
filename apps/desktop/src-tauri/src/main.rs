@@ -79,6 +79,8 @@ fn main() {
             jobs::probe_url,
             jobs::jobs_list,
             jobs::jobs_add,
+            jobs::jobs_add_many,
+            jobs::playlist_plan,
             jobs::jobs_cancel,
             jobs::jobs_retry,
             jobs::jobs_remove,

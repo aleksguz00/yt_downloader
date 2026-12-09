@@ -63,6 +63,42 @@
   user-select: text;
 }
 
+.hints {
+  max-width: 720px;
+  color: var(--text-muted);
+}
+
+.hints h2 {
+  margin: 8px 0 10px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.hints ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hints li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.hints svg {
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.openPlaylist {
+  margin-top: 10px;
+}
+
 .spin {
   animation: spin 1s linear infinite;
 }

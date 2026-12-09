@@ -15,8 +15,11 @@ pub enum DownloadErrorKind {
     AgeRestricted,
     /// YouTube просит подтвердить, что вы не бот, — нужен вход в аккаунт.
     LoginRequired,
-    /// Это плейлист (будет на этапе 5).
+    /// Это плейлист, а нужно одно видео (его открывают на странице «Ссылки»).
     Playlist,
+    /// Плейлист закрыт или не существует: гостю YouTube отвечает на оба случая одинаково.
+    /// Закрытые откроются после входа в аккаунт (этап 7).
+    PlaylistUnavailable,
     /// Прямая трансляция или премьера, которая ещё не началась.
     Live,
     /// Нет нужного формата/качества.
@@ -30,6 +33,8 @@ pub enum DownloadErrorKind {
     FfmpegMissing,
     /// Компоненты не установлены.
     ToolsMissing,
+    /// ffmpeg не смог склеить плейлист в один файл.
+    MergeFailed,
     Unknown,
 }
 
@@ -39,6 +44,19 @@ impl DownloadErrorKind {
         matches!(
             self,
             Self::ExtractorBroken | Self::FormatUnavailable | Self::Unknown
+        )
+    }
+
+    /// Видео плейлиста с такой ошибкой пропускается, остальные качаются дальше (PL-7):
+    /// дело в самом видео, а не в сети, диске или программах.
+    pub fn skippable_in_playlist(self) -> bool {
+        matches!(
+            self,
+            Self::Unavailable
+                | Self::AgeRestricted
+                | Self::LoginRequired
+                | Self::Live
+                | Self::Playlist
         )
     }
 }
@@ -63,6 +81,12 @@ pub fn classify(message: &str) -> DownloadErrorKind {
         "login required",
     ]) {
         LoginRequired
+    } else if has(&[
+        "the playlist does not exist",
+        "this playlist is private",
+        "playlist is private",
+    ]) {
+        PlaylistUnavailable
     } else if has(&[
         "video unavailable",
         "video is unavailable",
@@ -161,6 +185,11 @@ mod tests {
             classify("Requested format is not available. Use --list-formats"),
             FormatUnavailable
         );
+        assert_eq!(
+            classify("[youtube:tab] PLx: YouTube said: The playlist does not exist."),
+            PlaylistUnavailable
+        );
+        assert!(!PlaylistUnavailable.suggests_update());
         assert_eq!(classify("something odd"), Unknown);
         assert!(ExtractorBroken.suggests_update());
         assert!(!Unavailable.suggests_update());

@@ -10,8 +10,11 @@ import type {
 import {
   CircleAlert,
   Download,
+  Film,
   FolderOpen,
+  List,
   ListPlus,
+  ListVideo,
   LoaderCircle,
   Package,
   RotateCcw,
@@ -25,25 +28,43 @@ import { Segmented } from "../components/Segmented";
 import { isErrorPayload } from "../lib/api";
 import { availableHeights, estimateSize } from "../lib/estimate";
 import { formatBytes, formatCount, formatDate, formatDuration } from "../lib/format";
-import { parseLinks } from "../lib/links";
+import { parseLinks, playlistUrlOf } from "../lib/links";
 import { AUDIO_FORMATS, CODECS, CONTAINERS, AUDIO_FORMAT_LABEL } from "../lib/options";
 import { useErrorText } from "../lib/useErrorText";
 import { useBatch } from "../state/batch-context";
 import { useDeps } from "../state/deps-context";
 import { useJobs } from "../state/jobs-context";
 import { useLinks } from "../state/links-context";
+import { usePlaylist } from "../state/playlist-context";
 import { useSettings } from "../state/settings-context";
 import { BatchView } from "./BatchView";
 import styles from "./LinksPage.module.css";
+import { PlaylistView } from "./PlaylistView";
 
 /** Что получилось при добавлении ссылок в список. */
 type AddNotice = { added: number; duplicates: number } | "noLinks";
 
 /**
  * Скачивание по ссылкам. Одна ссылка — подробная форма одного видео (этап 3);
- * несколько ссылок или «В список» — список (этап 4, BATCH-1…5).
+ * несколько ссылок или «В список» — список (этап 4, BATCH-1…5);
+ * ссылка на плейлист — его состав (этап 5, PL-1…8). Плейлист показывается поверх
+ * остального: закрыли — снова видна форма или список.
  */
 export function LinksPage() {
+  const { t } = useTranslation();
+  const playlist = usePlaylist();
+  if (playlist.current) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title={t("pages.playlist.title")} />
+        <PlaylistView playlist={playlist.current} />
+      </div>
+    );
+  }
+  return <LinksContent />;
+}
+
+function LinksContent() {
   const { t } = useTranslation();
   const { overview } = useDeps();
   const errorText = useErrorText();
@@ -144,6 +165,8 @@ export function LinksPage() {
         <BatchView />
       ) : (
         <>
+          {probe.state === "idle" && <Hints />}
+
           {probe.state === "loading" && (
             <div className={styles.loading}>
               <LoaderCircle size={20} className={styles.spin} />
@@ -173,6 +196,29 @@ export function LinksPage() {
   );
 }
 
+/** Пустая страница: что сюда можно вставить (о плейлистах иначе не догадаться). */
+function Hints() {
+  const { t } = useTranslation();
+  const items = [
+    { icon: Film, text: t("pages.links.hints.video") },
+    { icon: ListVideo, text: t("pages.links.hints.playlist") },
+    { icon: List, text: t("pages.links.hints.several") },
+  ];
+  return (
+    <section className={styles.hints}>
+      <h2>{t("pages.links.hints.title")}</h2>
+      <ul>
+        {items.map(({ icon: Icon, text }) => (
+          <li key={text}>
+            <Icon size={18} />
+            <span>{text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -182,6 +228,8 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
   const links = useLinks();
   const batch = useBatch();
   const { dir, name } = links.draft;
+  // Видео открыто из плейлиста (`watch?v=…&list=…`) — можно открыть плейлист целиком.
+  const playlistUrl = playlistUrlOf(links.draft.url);
   const { setDir, setName } = links;
   const errorText = useErrorText();
   const [adding, setAdding] = useState(false);
@@ -262,6 +310,16 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
         <div className={styles.meta}>
           <h2>{info.title}</h2>
           <p>{meta.join(" · ")}</p>
+          {playlistUrl && (
+            <button
+              type="button"
+              className={styles.openPlaylist}
+              title={t("pages.playlist.openFullHint")}
+              onClick={() => links.show(playlistUrl)}
+            >
+              <ListVideo size={16} /> {t("pages.playlist.openFull")}
+            </button>
+          )}
         </div>
       </section>
 

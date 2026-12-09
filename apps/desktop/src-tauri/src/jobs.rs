@@ -1,12 +1,13 @@
-//! Предпросмотр ссылки и очередь загрузок (DL-1…DL-8).
+//! Предпросмотр ссылки (видео или плейлист) и очередь загрузок (DL-1…DL-8, PL-1…PL-8).
 
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use ytd_core::jobs::{DownloadRequest, Job, JobEnv};
+use ytd_core::playlist::{self, PlanRequest, PlaylistPlan};
 use ytd_core::settings::DownloadSettings;
-use ytd_core::ytdlp::{self, ToolPaths, VideoInfo};
+use ytd_core::ytdlp::{self, LinkInfo, ToolPaths};
 use ytd_core::{Error, ErrorCode, ErrorPayload, Result};
 
 use crate::commands::CmdResult;
@@ -38,10 +39,17 @@ impl JobEnv for TauriJobEnv {
     }
 }
 
+/// Что лежит по ссылке: видео с форматами или состав плейлиста.
 #[tauri::command]
-pub async fn probe_url(state: State<'_, AppState>, url: String) -> CmdResult<VideoInfo> {
+pub async fn probe_url(state: State<'_, AppState>, url: String) -> CmdResult<LinkInfo> {
     let paths = state.tool_paths()?;
-    Ok(ytdlp::probe(&paths, url.trim()).await?)
+    Ok(ytdlp::probe_link(&paths, url.trim()).await?)
+}
+
+/// Папка и итоговые имена файлов плейлиста — для предпросмотра (PL-4, PL-8).
+#[tauri::command]
+pub fn playlist_plan(state: State<'_, AppState>, request: PlanRequest) -> PlaylistPlan {
+    playlist::plan(&request, &state.settings.get().downloads)
 }
 
 #[tauri::command]
@@ -52,6 +60,15 @@ pub fn jobs_list(state: State<'_, AppState>) -> Vec<Job> {
 #[tauri::command]
 pub fn jobs_add(state: State<'_, AppState>, request: DownloadRequest) -> CmdResult<Job> {
     Ok(state.queue.add(request)?)
+}
+
+/// Несколько задач по порядку — одним сообщением об изменении очереди.
+#[tauri::command]
+pub fn jobs_add_many(
+    state: State<'_, AppState>,
+    requests: Vec<DownloadRequest>,
+) -> CmdResult<Vec<Job>> {
+    Ok(state.queue.add_many(requests)?)
 }
 
 #[tauri::command]

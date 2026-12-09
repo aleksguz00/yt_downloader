@@ -1,0 +1,525 @@
+.playlist {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ---------- Шапка ---------- */
+
+.head {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.headThumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.headThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.headText {
+  min-width: 0;
+}
+
+.headText h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.headText p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.head > button {
+  align-self: start;
+}
+
+/* ---------- Настройки (как «Для всех видео» в списке ссылок) ---------- */
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--bg-elevated);
+}
+
+.summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "▸";
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.card[open] > .summary::before {
+  transform: rotate(90deg);
+}
+
+.card[open] > .summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.summaryTitle {
+  font-weight: 600;
+}
+
+.summaryText {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 16px;
+  padding: 10px 18px;
+  align-items: start;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 7px;
+}
+
+.label small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inline button {
+  flex-shrink: 0;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.stack input[type="text"] {
+  width: min(420px, 100%);
+}
+
+.path {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* ---------- Выбор и сортировка ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.selectAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  padding-left: 11px;
+  cursor: pointer;
+}
+
+.range {
+  display: flex;
+  gap: 6px;
+}
+
+.range input {
+  width: 190px;
+  height: 34px;
+}
+
+.range input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort select {
+  min-width: 0;
+}
+
+.rangeError {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* ---------- Список видео ---------- */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--bg-elevated);
+}
+
+.list[data-dragging] {
+  cursor: grabbing;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: auto 128px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 6px 8px 12px;
+  background: var(--bg-elevated);
+  /* Длинные плейлисты: строки за пределами экрана не отрисовываются. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--border);
+}
+
+.entry:first-child {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+.entry:last-child {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.entry[data-off] .title {
+  color: var(--text-muted);
+}
+
+.entry[data-problem] .thumb,
+.entry[data-problem] .title {
+  opacity: 0.55;
+}
+
+.entry[data-dragging] {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+.entryCheck {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.entryCheck:disabled {
+  cursor: default;
+}
+
+.thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.duration {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+  line-height: 1.35;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.problem {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+  line-height: 19px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.file > svg {
+  flex-shrink: 0;
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.exists {
+  flex-shrink: 0;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-weight: 600;
+  line-height: 19px;
+}
+
+.handle {
+  align-self: stretch;
+  height: auto;
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  /* Иначе на сенсорном экране палец прокручивал бы страницу, а не тащил строку. */
+  touch-action: none;
+}
+
+.list[data-dragging] .handle {
+  cursor: grabbing;
+}
+
+/* ---------- Низ: всегда виден при прокрутке (как в списке ссылок) ---------- */
+
+.footer {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: -24px;
+  padding: 12px 0 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.footerInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.footer button {
+  flex-shrink: 0;
+}
+
+.formError {
+  color: var(--danger);
+}
+
+/* Широкое окно: имя файла — своей колонкой справа от названия. */
+@container content (min-width: 1100px) {
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      "title file"
+      "meta file";
+    column-gap: 20px;
+    align-items: center;
+  }
+
+  .title {
+    grid-area: title;
+  }
+
+  .meta {
+    grid-area: meta;
+  }
+
+  .file {
+    grid-area: file;
+  }
+}
+
+@media (max-width: 760px) {
+  .head {
+    grid-template-columns: 112px 1fr auto;
+    gap: 12px;
+  }
+
+  .headText h2 {
+    font-size: 16px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .label {
+    padding-top: 0;
+  }
+
+  .inline {
+    flex-wrap: wrap;
+  }
+
+  .path {
+    flex-basis: 100%;
+  }
+
+  .entry {
+    grid-template-columns: auto 96px 1fr auto;
+    gap: 10px;
+    padding-left: 10px;
+  }
+
+  .range input {
+    width: 150px;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+    bottom: -16px;
+    margin-bottom: -16px;
+    padding-bottom: 16px;
+  }
+
+  .footerInfo {
+    flex-basis: 100%;
+  }
+}

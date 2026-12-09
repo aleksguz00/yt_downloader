@@ -1,4 +1,4 @@
-import type { DownloadMode, FormatOptions, VideoInfo } from "@ytd/shared";
+import type { DownloadMode, FormatOptions, PlaylistInfo, VideoInfo } from "@ytd/shared";
 import { createContext, useContext } from "react";
 
 export type ItemProbe =
@@ -7,7 +7,9 @@ export type ItemProbe =
   | { state: "loading" }
   /** `error` — как пришло из Rust; переводится при показе. */
   | { state: "error"; error: unknown }
-  | { state: "ready"; info: VideoInfo };
+  | { state: "ready"; info: VideoInfo }
+  /** Ссылка на плейлист — открывается своим видом (BATCH-6). */
+  | { state: "playlist"; info: PlaylistInfo };
 
 /** Одна ссылка списка (BATCH-2…BATCH-4). */
 export interface BatchItem {

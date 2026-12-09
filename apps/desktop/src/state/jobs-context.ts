@@ -7,6 +7,8 @@ export interface JobsContextValue {
   /** В очереди или в работе — бейдж у пункта «Очередь». */
   activeCount: number;
   add: (request: DownloadRequest) => Promise<Job>;
+  /** Несколько задач по порядку (плейлист) — одним вызовом. */
+  addMany: (requests: DownloadRequest[]) => Promise<Job[]>;
   cancel: (id: number) => Promise<void>;
   retry: (id: number) => Promise<void>;
   remove: (id: number) => Promise<void>;
