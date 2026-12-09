@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { installGlobalErrorLogging } from "./lib/logger";
 import { AppUpdateProvider } from "./state/AppUpdateProvider";
+import { BatchProvider } from "./state/BatchProvider";
 import { DepsProvider } from "./state/DepsProvider";
 import { JobsProvider } from "./state/JobsProvider";
 import { LinksProvider } from "./state/LinksProvider";
@@ -23,9 +24,11 @@ createRoot(root).render(
       <DepsProvider>
         <JobsProvider>
           <LinksProvider>
-            <AppUpdateProvider>
-              <App />
-            </AppUpdateProvider>
+            <BatchProvider>
+              <AppUpdateProvider>
+                <App />
+              </AppUpdateProvider>
+            </BatchProvider>
           </LinksProvider>
         </JobsProvider>
       </DepsProvider>

@@ -17,13 +17,17 @@ import { PageHeader } from "../components/PageHeader";
 import { Segmented } from "../components/Segmented";
 import { api, describeError, isErrorPayload } from "../lib/api";
 import { log } from "../lib/logger";
-import { AUDIO_FORMAT_LABEL, AUDIO_FORMATS, CODECS, CONTAINERS } from "../lib/options";
+import {
+  AUDIO_FORMAT_LABEL,
+  AUDIO_FORMATS,
+  CODECS,
+  CONTAINERS,
+  QUALITY_OPTIONS,
+} from "../lib/options";
 import { useAppUpdate } from "../state/app-update-context";
 import { useSettings } from "../state/settings-context";
 import styles from "./SettingsPage.module.css";
 
-/** Варианты качества: максимальная высота кадра. null — лучшее доступное. */
-const QUALITY_OPTIONS = [null, 4320, 2160, 1440, 1080, 720, 480, 360] as const;
 const PARALLEL_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export function SettingsPage() {

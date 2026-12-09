@@ -7,7 +7,15 @@ import type {
   FormatOptions,
   VideoInfo,
 } from "@ytd/shared";
-import { CircleAlert, Download, FolderOpen, LoaderCircle, Package, RotateCcw } from "lucide-react";
+import {
+  CircleAlert,
+  Download,
+  FolderOpen,
+  ListPlus,
+  LoaderCircle,
+  Package,
+  RotateCcw,
+} from "lucide-react";
 import { type ClipboardEvent, type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
@@ -17,59 +25,93 @@ import { Segmented } from "../components/Segmented";
 import { isErrorPayload } from "../lib/api";
 import { availableHeights, estimateSize } from "../lib/estimate";
 import { formatBytes, formatCount, formatDate, formatDuration } from "../lib/format";
+import { parseLinks } from "../lib/links";
 import { AUDIO_FORMATS, CODECS, CONTAINERS, AUDIO_FORMAT_LABEL } from "../lib/options";
 import { useErrorText } from "../lib/useErrorText";
+import { useBatch } from "../state/batch-context";
 import { useDeps } from "../state/deps-context";
 import { useJobs } from "../state/jobs-context";
 import { useLinks } from "../state/links-context";
 import { useSettings } from "../state/settings-context";
+import { BatchView } from "./BatchView";
 import styles from "./LinksPage.module.css";
 
-function looksLikeUrl(text: string): boolean {
-  return /^https?:\/\/\S+$/i.test(text) || /^(www\.)?(youtube\.com|youtu\.be)\/\S+$/i.test(text);
-}
+/** Что получилось при добавлении ссылок в список. */
+type AddNotice = { added: number; duplicates: number } | "noLinks";
 
-/** Скачивание по одной ссылке (этап 3): предпросмотр, выбор формата, папки и имени. */
+/**
+ * Скачивание по ссылкам. Одна ссылка — подробная форма одного видео (этап 3);
+ * несколько ссылок или «В список» — список (этап 4, BATCH-1…5).
+ */
 export function LinksPage() {
   const { t } = useTranslation();
   const { overview } = useDeps();
   const errorText = useErrorText();
-  const { draft, setUrl, show } = useLinks();
+  const links = useLinks();
+  const batch = useBatch();
+  const { draft, setUrl, show } = links;
   const { url, probe } = draft;
+  const listMode = batch.items.length > 0;
+  // Поле ввода в режиме списка — своё: туда вставляют следующие ссылки.
+  const [listInput, setListInput] = useState("");
+  const [notice, setNotice] = useState<AddNotice | null>(null);
 
   const toolsMissing =
     overview?.tools.some((s) => (s.tool === "ytDlp" || s.tool === "ffmpeg") && !s.installed) ??
     false;
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    show(url);
+  const submitText = (text: string) => {
+    const { urls, duplicates } = parseLinks(text);
+    if (!listMode && urls.length <= 1) {
+      setNotice(null);
+      // Не нашли ссылку — пусть yt-dlp сам скажет, что с ней не так.
+      show(urls[0] ?? text);
+      return;
+    }
+    if (urls.length === 0) {
+      setNotice("noLinks");
+      return;
+    }
+    const result = batch.add(urls);
+    if (!listMode) links.reset();
+    setListInput("");
+    setNotice({ added: result.added, duplicates: duplicates + result.duplicates });
   };
 
-  // Вставили ссылку — сразу показываем видео, без нажатия кнопки.
-  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData("text").trim();
-    if (!looksLikeUrl(text)) return;
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    show(text);
+    submitText(listMode ? listInput : url);
   };
+
+  // Вставили ссылку (или список) — сразу показываем, без нажатия кнопки.
+  // Текст берём из буфера целиком: однострочное поле само выкинуло бы переводы строк.
+  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text");
+    if (parseLinks(text).urls.length === 0) return;
+    e.preventDefault();
+    submitText(text);
+  };
+
+  const value = listMode ? listInput : url;
+  const busy = !listMode && probe.state === "loading";
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t("pages.links.title")} />
+      <PageHeader title={listMode ? t("pages.links.listTitle") : t("pages.links.title")} />
 
       <form className={styles.urlBar} onSubmit={onSubmit}>
         <input
-          type="url"
-          value={url}
-          placeholder={t("pages.links.placeholder")}
-          onChange={(e) => setUrl(e.target.value)}
+          type="text"
+          inputMode="url"
+          value={value}
+          placeholder={listMode ? t("pages.links.addPlaceholder") : t("pages.links.placeholder")}
+          onChange={(e) => (listMode ? setListInput(e.target.value) : setUrl(e.target.value))}
           onPaste={onPaste}
           spellCheck={false}
           autoFocus
         />
-        <button type="submit" disabled={!url.trim() || probe.state === "loading"}>
-          {t("pages.links.show")}
+        <button type="submit" disabled={!value.trim() || busy}>
+          {listMode ? t("pages.links.add") : t("pages.links.show")}
         </button>
       </form>
 
@@ -83,29 +125,50 @@ export function LinksPage() {
         </div>
       )}
 
-      {probe.state === "loading" && (
-        <div className={styles.loading}>
-          <LoaderCircle size={20} className={styles.spin} />
-          {t("pages.links.loading")}
-        </div>
+      {listMode && notice !== null && (
+        <p className={styles.addNotice}>
+          {notice === "noLinks"
+            ? t("pages.links.batch.noLinks")
+            : [
+                t("pages.links.batch.added", { count: notice.added }),
+                notice.duplicates > 0
+                  ? t("pages.links.batch.duplicates", { count: notice.duplicates })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+        </p>
       )}
 
-      {probe.state === "error" && (
-        <div className={styles.error} role="alert">
-          <CircleAlert size={18} />
-          <div>
-            <div>{errorText(probe.error)}</div>
-            {isErrorPayload(probe.error) && (
-              <details>
-                <summary>{t("errors.details")}</summary>
-                <pre>{probe.error.message}</pre>
-              </details>
-            )}
-          </div>
-        </div>
-      )}
+      {listMode ? (
+        <BatchView />
+      ) : (
+        <>
+          {probe.state === "loading" && (
+            <div className={styles.loading}>
+              <LoaderCircle size={20} className={styles.spin} />
+              {t("pages.links.loading")}
+            </div>
+          )}
 
-      {probe.state === "ready" && <VideoForm info={probe.info} options={probe.options} />}
+          {probe.state === "error" && (
+            <div className={styles.error} role="alert">
+              <CircleAlert size={18} />
+              <div>
+                <div>{errorText(probe.error)}</div>
+                {isErrorPayload(probe.error) && (
+                  <details>
+                    <summary>{t("errors.details")}</summary>
+                    <pre>{probe.error.message}</pre>
+                  </details>
+                )}
+              </div>
+            </div>
+          )}
+
+          {probe.state === "ready" && <VideoForm info={probe.info} options={probe.options} />}
+        </>
+      )}
     </div>
   );
 }
@@ -117,6 +180,7 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
   const { settings, appInfo } = useSettings();
   const jobs = useJobs();
   const links = useLinks();
+  const batch = useBatch();
   const { dir, name } = links.draft;
   const { setDir, setName } = links;
   const errorText = useErrorText();
@@ -170,6 +234,12 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
         setAdding(false);
         setError(errorText(e));
       });
+  };
+
+  // Это видео становится первым в списке, его настройки — общими для списка.
+  const toList = () => {
+    batch.addPreviewed(info, { options, dir, name });
+    links.reset();
   };
 
   const meta = [
@@ -311,6 +381,14 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
               ? t("pages.links.size", { size: formatBytes(size, lang) })
               : t("pages.links.sizeUnknown")}
           </span>
+          <button
+            type="button"
+            disabled={adding}
+            title={t("pages.links.toListHint")}
+            onClick={toList}
+          >
+            <ListPlus size={16} /> {t("pages.links.toList")}
+          </button>
           <button type="button" data-variant="primary" disabled={adding} onClick={download}>
             <Download size={16} /> {t("pages.links.download")}
           </button>

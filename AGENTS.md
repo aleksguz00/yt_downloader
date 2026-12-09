@@ -86,9 +86,10 @@ apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands
                           app_update.rs (обновление самого приложения, события app-update:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
+  lib/links.ts            разбор вставленного текста в список ссылок, ключ повтора видео
   state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
                           очередь загрузок (JobsProvider), черновик «Ссылок» (LinksProvider),
-                          обновление приложения (AppUpdateProvider)
+                          список ссылок (BatchProvider), обновление приложения (AppUpdateProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)
