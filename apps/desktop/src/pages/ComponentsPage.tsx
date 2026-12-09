@@ -70,7 +70,11 @@ export function ComponentsPage() {
       )}
 
       {overview ? (
-        overview.tools.map((status) => <ToolCard key={status.tool} status={status} />)
+        <div className={styles.tools}>
+          {overview.tools.map((status) => (
+            <ToolCard key={status.tool} status={status} />
+          ))}
+        </div>
       ) : (
         <p className={styles.muted}>{t("common.loading")}</p>
       )}

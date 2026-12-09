@@ -251,7 +251,7 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
   ].filter(Boolean);
 
   return (
-    <>
+    <div className={styles.video}>
       <section className={styles.preview}>
         <div className={styles.thumb}>
           {info.thumbnail && <img src={info.thumbnail} alt="" />}
@@ -395,7 +395,7 @@ function VideoForm({ info, options }: { info: VideoInfo; options: FormatOptions 
         </div>
         {error && <p className={styles.formError}>{error}</p>}
       </section>
-    </>
+    </div>
   );
 }
 

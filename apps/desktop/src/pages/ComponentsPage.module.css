@@ -53,11 +53,16 @@
   opacity: 0.8;
 }
 
+.tools {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
 .card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-bottom: 16px;
   padding: 18px 20px;
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) * 1.5);
@@ -197,5 +202,17 @@
 
   .interval {
     margin-left: 0;
+  }
+}
+
+/* Широкое окно: карточки компонентов рядом. */
+@container content (min-width: 1300px) {
+  .page {
+    max-width: 1600px;
+  }
+
+  .tools {
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    align-items: start;
   }
 }

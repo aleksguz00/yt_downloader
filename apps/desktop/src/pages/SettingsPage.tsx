@@ -72,182 +72,195 @@ export function SettingsPage() {
         </p>
       )}
 
-      <Section title={t("settings.appearance")}>
-        <Row label={t("settings.language")}>
-          <select
-            value={settings.language}
-            onChange={(e) => save((s) => ({ ...s, language: e.target.value as Language }))}
-          >
-            <option value="system">{t("settings.languageSystem")}</option>
-            <option value="ru">Русский</option>
-            <option value="en">English</option>
-          </select>
-        </Row>
-        <Row label={t("settings.theme")}>
-          <Segmented<Theme>
-            value={settings.theme}
-            options={[
-              ["system", t("settings.themeSystem")],
-              ["light", t("settings.themeLight")],
-              ["dark", t("settings.themeDark")],
-            ]}
-            onChange={(theme) => save((s) => ({ ...s, theme }))}
-          />
-        </Row>
-      </Section>
-
-      <Section title={t("settings.downloads")}>
-        <Row label={t("settings.defaultDir")} hint={t("settings.defaultDirHint")}>
-          <div className={styles.dirRow}>
-            <code
-              className={styles.path}
-              title={downloads.defaultDir ?? appInfo.systemDownloadsDir}
+      <div className={styles.sections}>
+        <Section title={t("settings.appearance")} area="appearance">
+          <Row label={t("settings.language")}>
+            <select
+              value={settings.language}
+              onChange={(e) => save((s) => ({ ...s, language: e.target.value as Language }))}
             >
-              {downloads.defaultDir ?? appInfo.systemDownloadsDir}
-            </code>
-            {downloads.defaultDir === null && (
-              <span className={styles.badge}>{t("settings.systemDownloadsBadge")}</span>
-            )}
-          </div>
-          <div className={styles.buttons}>
-            <button type="button" onClick={() => void chooseDir()}>
-              {t("settings.chooseDir")}
-            </button>
-            <button type="button" onClick={() => void openFolder("downloads")}>
-              <FolderOpen size={16} /> {t("settings.openDir")}
-            </button>
-            {downloads.defaultDir !== null && (
-              <button type="button" onClick={() => setDownloads({ defaultDir: null })}>
-                <RotateCcw size={16} /> {t("settings.resetDir")}
-              </button>
-            )}
-          </div>
-        </Row>
-
-        <Row label={t("settings.mode")}>
-          <select
-            value={downloads.mode}
-            onChange={(e) => setDownloads({ mode: e.target.value as DownloadMode })}
-          >
-            <option value="videoAudio">{t("settings.modeVideoAudio")}</option>
-            <option value="audioOnly">{t("settings.modeAudioOnly")}</option>
-            <option value="videoOnly">{t("settings.modeVideoOnly")}</option>
-          </select>
-        </Row>
-
-        <Row label={t("settings.quality")} hint={t("settings.qualityHint")}>
-          <select
-            value={downloads.maxHeight ?? "best"}
-            onChange={(e) =>
-              setDownloads({ maxHeight: e.target.value === "best" ? null : Number(e.target.value) })
-            }
-          >
-            {QUALITY_OPTIONS.map((h) => (
-              <option key={h ?? "best"} value={h ?? "best"}>
-                {h === null ? t("settings.qualityBest") : `${h}p`}
-              </option>
-            ))}
-          </select>
-        </Row>
-
-        <Row label={t("settings.container")}>
-          <select
-            value={downloads.container}
-            onChange={(e) => setDownloads({ container: e.target.value as Container })}
-          >
-            {CONTAINERS.map((c) => (
-              <option key={c} value={c}>
-                {c.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </Row>
-
-        <Row label={t("settings.codec")} hint={t(`format.codecHint.${downloads.codec}`)}>
-          <select
-            value={downloads.codec}
-            onChange={(e) => setDownloads({ codec: e.target.value as CodecPreference })}
-          >
-            {CODECS.map((c) => (
-              <option key={c} value={c}>
-                {t(`format.codec.${c}`)}
-              </option>
-            ))}
-          </select>
-        </Row>
-
-        <Row label={t("settings.audioFormat")}>
-          <select
-            value={downloads.audioFormat}
-            onChange={(e) => setDownloads({ audioFormat: e.target.value as AudioFormat })}
-          >
-            {AUDIO_FORMATS.map((f) => (
-              <option key={f} value={f}>
-                {AUDIO_FORMAT_LABEL[f]}
-              </option>
-            ))}
-          </select>
-        </Row>
-
-        <Row label={t("settings.onFileExists")}>
-          <select
-            value={downloads.onFileExists}
-            onChange={(e) => setDownloads({ onFileExists: e.target.value as FileExistsPolicy })}
-          >
-            <option value="rename">{t("settings.onFileExistsRename")}</option>
-            <option value="overwrite">{t("settings.onFileExistsOverwrite")}</option>
-            <option value="skip">{t("settings.onFileExistsSkip")}</option>
-          </select>
-        </Row>
-
-        <Row label={t("settings.maxParallel")}>
-          <select
-            value={downloads.maxParallel}
-            onChange={(e) => setDownloads({ maxParallel: Number(e.target.value) })}
-          >
-            {PARALLEL_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Section>
-
-      <Section title={t("settings.about")}>
-        <Row label={t("settings.version")}>
-          <AppVersion version={appInfo.version} />
-          <label className={styles.checkbox}>
-            <input
-              type="checkbox"
-              checked={settings.checkAppUpdates}
-              onChange={(e) => save((s) => ({ ...s, checkAppUpdates: e.target.checked }))}
+              <option value="system">{t("settings.languageSystem")}</option>
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </Row>
+          <Row label={t("settings.theme")}>
+            <Segmented<Theme>
+              value={settings.theme}
+              options={[
+                ["system", t("settings.themeSystem")],
+                ["light", t("settings.themeLight")],
+                ["dark", t("settings.themeDark")],
+              ]}
+              onChange={(theme) => save((s) => ({ ...s, theme }))}
             />
-            {t("appUpdate.autoCheck")}
-          </label>
-        </Row>
-        <Row label={t("settings.platform")}>
-          {appInfo.os} · {appInfo.arch}
-        </Row>
-        <Row label={t("settings.configDir")}>
-          <code className={styles.path}>{appInfo.configDir}</code>
-        </Row>
-        <Row label={t("settings.logDir")}>
-          <code className={styles.path}>{appInfo.logDir}</code>
-          <div className={styles.buttons}>
-            <button type="button" onClick={() => void openFolder("logs")}>
-              <FolderOpen size={16} /> {t("settings.openLogs")}
-            </button>
-          </div>
-        </Row>
-      </Section>
+          </Row>
+        </Section>
+
+        <Section title={t("settings.downloads")} area="downloads">
+          <Row label={t("settings.defaultDir")} hint={t("settings.defaultDirHint")}>
+            <div className={styles.dirRow}>
+              <code
+                className={styles.path}
+                title={downloads.defaultDir ?? appInfo.systemDownloadsDir}
+              >
+                {downloads.defaultDir ?? appInfo.systemDownloadsDir}
+              </code>
+              {downloads.defaultDir === null && (
+                <span className={styles.badge}>{t("settings.systemDownloadsBadge")}</span>
+              )}
+            </div>
+            <div className={styles.buttons}>
+              <button type="button" onClick={() => void chooseDir()}>
+                {t("settings.chooseDir")}
+              </button>
+              <button type="button" onClick={() => void openFolder("downloads")}>
+                <FolderOpen size={16} /> {t("settings.openDir")}
+              </button>
+              {downloads.defaultDir !== null && (
+                <button type="button" onClick={() => setDownloads({ defaultDir: null })}>
+                  <RotateCcw size={16} /> {t("settings.resetDir")}
+                </button>
+              )}
+            </div>
+          </Row>
+
+          <Row label={t("settings.mode")}>
+            <select
+              value={downloads.mode}
+              onChange={(e) => setDownloads({ mode: e.target.value as DownloadMode })}
+            >
+              <option value="videoAudio">{t("settings.modeVideoAudio")}</option>
+              <option value="audioOnly">{t("settings.modeAudioOnly")}</option>
+              <option value="videoOnly">{t("settings.modeVideoOnly")}</option>
+            </select>
+          </Row>
+
+          <Row label={t("settings.quality")} hint={t("settings.qualityHint")}>
+            <select
+              value={downloads.maxHeight ?? "best"}
+              onChange={(e) =>
+                setDownloads({
+                  maxHeight: e.target.value === "best" ? null : Number(e.target.value),
+                })
+              }
+            >
+              {QUALITY_OPTIONS.map((h) => (
+                <option key={h ?? "best"} value={h ?? "best"}>
+                  {h === null ? t("settings.qualityBest") : `${h}p`}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          <Row label={t("settings.container")}>
+            <select
+              value={downloads.container}
+              onChange={(e) => setDownloads({ container: e.target.value as Container })}
+            >
+              {CONTAINERS.map((c) => (
+                <option key={c} value={c}>
+                  {c.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          <Row label={t("settings.codec")} hint={t(`format.codecHint.${downloads.codec}`)}>
+            <select
+              value={downloads.codec}
+              onChange={(e) => setDownloads({ codec: e.target.value as CodecPreference })}
+            >
+              {CODECS.map((c) => (
+                <option key={c} value={c}>
+                  {t(`format.codec.${c}`)}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          <Row label={t("settings.audioFormat")}>
+            <select
+              value={downloads.audioFormat}
+              onChange={(e) => setDownloads({ audioFormat: e.target.value as AudioFormat })}
+            >
+              {AUDIO_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {AUDIO_FORMAT_LABEL[f]}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          <Row label={t("settings.onFileExists")}>
+            <select
+              value={downloads.onFileExists}
+              onChange={(e) => setDownloads({ onFileExists: e.target.value as FileExistsPolicy })}
+            >
+              <option value="rename">{t("settings.onFileExistsRename")}</option>
+              <option value="overwrite">{t("settings.onFileExistsOverwrite")}</option>
+              <option value="skip">{t("settings.onFileExistsSkip")}</option>
+            </select>
+          </Row>
+
+          <Row label={t("settings.maxParallel")}>
+            <select
+              value={downloads.maxParallel}
+              onChange={(e) => setDownloads({ maxParallel: Number(e.target.value) })}
+            >
+              {PARALLEL_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </Section>
+
+        <Section title={t("settings.about")} area="about">
+          <Row label={t("settings.version")}>
+            <AppVersion version={appInfo.version} />
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={settings.checkAppUpdates}
+                onChange={(e) => save((s) => ({ ...s, checkAppUpdates: e.target.checked }))}
+              />
+              {t("appUpdate.autoCheck")}
+            </label>
+          </Row>
+          <Row label={t("settings.platform")}>
+            {appInfo.os} · {appInfo.arch}
+          </Row>
+          <Row label={t("settings.configDir")}>
+            <code className={styles.path}>{appInfo.configDir}</code>
+          </Row>
+          <Row label={t("settings.logDir")}>
+            <code className={styles.path}>{appInfo.logDir}</code>
+            <div className={styles.buttons}>
+              <button type="button" onClick={() => void openFolder("logs")}>
+                <FolderOpen size={16} /> {t("settings.openLogs")}
+              </button>
+            </div>
+          </Row>
+        </Section>
+      </div>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  area,
+  children,
+}: {
+  title: string;
+  /** Место в двухколоночной раскладке широкого окна (grid-area). */
+  area: "appearance" | "downloads" | "about";
+  children: ReactNode;
+}) {
   return (
-    <section className={styles.section}>
+    <section className={styles.section} style={{ gridArea: area }}>
       <h2 className={styles.sectionTitle}>{title}</h2>
       <div className={styles.card}>{children}</div>
     </section>

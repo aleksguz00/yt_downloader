@@ -70,7 +70,10 @@
   font-weight: 600;
 }
 
+/* Контейнер для @container-правил страниц: раскладка зависит от ширины области
+   содержимого (окно минус боковое меню), а не от ширины всего окна. */
 .content {
+  container: content / inline-size;
   overflow-y: auto;
   padding: 24px 32px;
 }

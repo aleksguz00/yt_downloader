@@ -139,3 +139,24 @@
     padding-top: 0;
   }
 }
+
+/* Широкое окно: длинный раздел «Загрузки» слева, короткие — справа.
+   Последняя строка 1fr забирает лишнюю высоту «Загрузок», чтобы между
+   правыми разделами не появлялся пустой промежуток. */
+@container content (min-width: 1150px) {
+  .page {
+    max-width: 1600px;
+  }
+
+  .sections {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "downloads appearance"
+      "downloads about"
+      "downloads .";
+    column-gap: 24px;
+    align-items: start;
+  }
+}

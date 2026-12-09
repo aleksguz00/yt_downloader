@@ -113,9 +113,10 @@
   color: var(--text-muted);
 }
 
+/* Столько колонок карточек, сколько помещается (в узком окне — одна). */
 .list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
