@@ -642,21 +642,28 @@ mod tests {
         assert!(queue.add(request("   ")).is_err());
     }
 
-    /// Настоящее скачивание (19-секундное видео, 144p) через установленные приложением
-    /// компоненты. Запуск: `cargo test -p ytd-core real_download -- --ignored --nocapture`
+    /// Настоящее скачивание (19-секундное видео, 144p) через компоненты, установленные
+    /// приложением (Linux: `~/.local/share/…`, Windows: `%LOCALAPPDATA%\…`).
+    /// Запуск: `cargo test -p ytd-core real_download -- --ignored --nocapture`
     #[tokio::test]
     #[ignore = "needs installed components and network"]
     async fn real_download_rename_and_cancel() {
+        use crate::deps::{DependencyManager, Tool, ToolSource};
+
+        // Тот же каталог, что у приложения: Tauri app_local_data_dir()/bin.
         let bin = dirs::data_local_dir()
             .unwrap()
-            .join("io.github.ytdownloader.desktop/bin");
-        let exe = |p: &str| Some(bin.join(p)).filter(|p| p.exists());
+            .join("io.github.ytdownloader.desktop")
+            .join("bin");
+        let deps = DependencyManager::new(bin).unwrap();
+        let find = |tool: Tool| deps.resolve(tool, ToolSource::Managed);
         let tools = ToolPaths {
-            ytdlp: exe("yt-dlp/yt-dlp_linux").expect("install components in the app first"),
-            ffmpeg: exe("ffmpeg"),
-            deno: exe("deno/deno"),
+            ytdlp: find(Tool::YtDlp).expect("install components in the app first"),
+            ffmpeg: Some(find(Tool::Ffmpeg).expect("install components in the app first")),
+            deno: find(Tool::Deno),
             cache_dir: None,
         };
+        println!("{tools:#?}");
         let dir = tempfile::tempdir().unwrap();
         let env = Arc::new(TestEnv {
             dir: dir.path().into(),

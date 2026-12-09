@@ -47,9 +47,13 @@
 | `pnpm gen:types` | сгенерировать TS-типы из Rust (`ts-rs`) в `packages/shared/src/generated` |
 | `cargo test --workspace` | тесты Rust (заодно перегенерирует TS-типы) |
 | `cargo test -p ytd-core -- --ignored --nocapture` | настоящая установка компонентов с GitHub во временную папку (~190 МБ трафика) |
-| `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением) |
+| `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением; Linux и Windows) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
 | `cargo fmt --all` | форматирование Rust |
+
+CI (`.github/workflows/ci.yml`) на каждый пуш в `main` гоняет проверки на Linux и Windows.
+Установщики собирает `.github/workflows/release.yml` — вручную (Actions → Run workflow) или по тегу `v*`
+(+ черновик релиза на GitHub).
 
 Уровень логов: переменная `YTD_LOG` (например `YTD_LOG=debug pnpm dev`).
 
