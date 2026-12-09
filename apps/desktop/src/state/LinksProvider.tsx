@@ -1,8 +1,8 @@
 import type { FormatOptions } from "@ytd/shared";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 
-import { api } from "../lib/api";
-import { availableHeights, chooseHeight } from "../lib/estimate";
+import { probeCached } from "../lib/cache";
+import { videoOptions } from "../lib/options";
 import { type LinksDraft, LinksContext } from "./links-context";
 import { usePlaylist } from "./playlist-context";
 import { useSettings } from "./settings-context";
@@ -23,8 +23,7 @@ export function LinksProvider({ children }: { children: ReactNode }) {
       if (!trimmed) return;
       const id = ++requestId.current;
       setDraft({ ...EMPTY, url: trimmed, probe: { state: "loading" } });
-      api
-        .probeUrl(trimmed)
+      probeCached(trimmed)
         .then((link) => {
           if (id !== requestId.current) return;
           // Плейлист открывается своим видом; поле ссылки освобождается для следующей.
@@ -33,18 +32,8 @@ export function LinksProvider({ children }: { children: ReactNode }) {
             playlist.open(link, { kind: "links" });
             return;
           }
-          const info = link;
-          const options = {
-            mode: defaults.mode,
-            maxHeight:
-              defaults.maxHeight === null
-                ? null
-                : chooseHeight(availableHeights(info), defaults.maxHeight),
-            container: defaults.container,
-            audioFormat: defaults.audioFormat,
-            codec: defaults.codec,
-          };
-          setDraft((d) => ({ ...d, probe: { state: "ready", info, options } }));
+          const options = videoOptions(link, defaults);
+          setDraft((d) => ({ ...d, probe: { state: "ready", info: link, options } }));
         })
         .catch((error: unknown) => {
           if (id !== requestId.current) return;

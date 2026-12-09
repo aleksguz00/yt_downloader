@@ -1,9 +1,9 @@
-import type { FormatOptions, Settings, VideoInfo } from "@ytd/shared";
+import type { FormatOptions, VideoInfo } from "@ytd/shared";
 import { type ReactNode, useRef, useState } from "react";
 
-import { api } from "../lib/api";
+import { probeCached } from "../lib/cache";
 import { linkKey } from "../lib/links";
-import { snapQuality } from "../lib/options";
+import { defaultOptions, snapQuality } from "../lib/options";
 import {
   type AddResult,
   BatchContext,
@@ -30,7 +30,9 @@ export function BatchProvider({ children }: { children: ReactNode }) {
   const itemsRef = useRef<BatchItem[]>([]);
   const nextId = useRef(1);
   const [items, setItems] = useState<BatchItem[]>([]);
-  const [options, setOptionsState] = useState<FormatOptions>(() => defaultsFrom(settings));
+  const [options, setOptionsState] = useState<FormatOptions>(() =>
+    defaultOptions(settings.downloads),
+  );
   const [dir, setDir] = useState<string | null>(null);
 
   const commit = (next: BatchItem[]) => {
@@ -47,7 +49,7 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     const ids = new Set(start.map((i) => i.id));
     commit(current.map((i) => (ids.has(i.id) ? { ...i, probe: { state: "loading" } } : i)));
     for (const item of start) {
-      api.probeUrl(item.url).then(
+      probeCached(item.url).then(
         (link) =>
           finish(
             item.id,
@@ -76,7 +78,7 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     setOptionsState(
       preset
         ? { ...preset.options, maxHeight: snapQuality(preset.options.maxHeight) }
-        : defaultsFrom(settings),
+        : defaultOptions(settings.downloads),
     );
     setDir(preset?.dir ?? null);
   };
@@ -145,15 +147,4 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     clear: () => commit([]),
   };
   return <BatchContext.Provider value={value}>{children}</BatchContext.Provider>;
-}
-
-function defaultsFrom(settings: Settings): FormatOptions {
-  const d = settings.downloads;
-  return {
-    mode: d.mode,
-    maxHeight: d.maxHeight,
-    container: d.container,
-    audioFormat: d.audioFormat,
-    codec: d.codec,
-  };
 }

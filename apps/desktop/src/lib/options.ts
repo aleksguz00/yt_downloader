@@ -1,4 +1,13 @@
-import type { AudioFormat, CodecPreference, Container } from "@ytd/shared";
+import type {
+  AudioFormat,
+  CodecPreference,
+  Container,
+  DownloadSettings,
+  FormatOptions,
+  VideoInfo,
+} from "@ytd/shared";
+
+import { availableHeights, chooseHeight } from "./estimate";
 
 /** Варианты форматов в порядке показа (подписи кодеков — в i18n: format.codec.*). */
 export const CONTAINERS: Container[] = ["mp4", "mkv", "webm"];
@@ -23,4 +32,23 @@ export function snapQuality(height: number | null): number | null {
   if (height === null) return null;
   const options = QUALITY_OPTIONS.filter((h): h is NonNullable<typeof h> => h !== null);
   return options.filter((h) => h >= height).at(-1) ?? null;
+}
+
+/** Формат по умолчанию — из настроек приложения (DL-3e). */
+export function defaultOptions(d: DownloadSettings): FormatOptions {
+  return {
+    mode: d.mode,
+    maxHeight: d.maxHeight,
+    container: d.container,
+    audioFormat: d.audioFormat,
+    codec: d.codec,
+  };
+}
+
+/** То же для конкретного видео: качество — из реально доступных у него (DL-3a). */
+export function videoOptions(info: VideoInfo, d: DownloadSettings): FormatOptions {
+  return {
+    ...defaultOptions(d),
+    maxHeight: d.maxHeight === null ? null : chooseHeight(availableHeights(info), d.maxHeight),
+  };
 }

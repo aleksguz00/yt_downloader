@@ -5,6 +5,7 @@ mod app_update;
 mod commands;
 mod deps;
 mod jobs;
+mod search;
 mod state;
 
 use std::sync::{Arc, Mutex};
@@ -87,6 +88,7 @@ fn main() {
             jobs::jobs_clear_finished,
             jobs::jobs_open,
             jobs::jobs_reveal,
+            search::feed_page,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Tauri application");

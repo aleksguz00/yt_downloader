@@ -1,5 +1,5 @@
 // Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
-// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs и app_update.rs.
+// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs, search.rs и app_update.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -10,6 +10,8 @@ import type {
   DepsOverview,
   DownloadRequest,
   ErrorPayload,
+  FeedPage,
+  FeedSource,
   FolderKind,
   InstallProgress,
   Job,
@@ -37,6 +39,9 @@ export const api = {
 
   /** Что по ссылке: видео с форматами или состав плейлиста. */
   probeUrl: (url: string) => invoke<LinkInfo>("probe_url", { url }),
+  /** Страница выдачи поиска или вкладки канала; `offset` — сколько элементов уже показано. */
+  feedPage: (source: FeedSource, offset: number, count: number) =>
+    invoke<FeedPage>("feed_page", { source, offset, count }),
   /** Папка и итоговые имена файлов плейлиста (считает ядро — как при скачивании). */
   playlistPlan: (request: PlanRequest) => invoke<PlaylistPlan>("playlist_plan", { request }),
   jobsList: () => invoke<Job[]>("jobs_list"),

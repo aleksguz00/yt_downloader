@@ -1,0 +1,233 @@
+/* Карточки сеткой: на узком окне (~560 px) — две колонки, на широком — сколько поместится. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 22px 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.thumb,
+.avatarBox {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--radius) * 1.2);
+  overflow: hidden;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.thumb:hover:not(:disabled) img {
+  filter: brightness(1.06);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* У канала — круглая аватарка посередине той же по размеру области. */
+/* 46% ширины ≈ 82% высоты области 16:9. Процент от высоты в сетке не срабатывает. */
+.avatarBox img {
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.duration,
+.problem,
+.mark {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.duration {
+  right: 6px;
+  bottom: 6px;
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+}
+
+.problem {
+  left: 6px;
+  bottom: 6px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.mark {
+  top: 6px;
+  left: 6px;
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+}
+
+.mark[data-mark="done"] {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Название — кнопка (открывает видео), но выглядит как текст. Не больше двух строк. */
+.title button,
+.channelLink {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.title button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.title button:hover:not(:disabled),
+.channelLink:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+.channel,
+.channelLink,
+.meta {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channelLink:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.meta {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.actions button[data-variant="primary"] {
+  margin-right: auto;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+  margin: 24px 0 8px;
+}
+
+.footer > div {
+  flex: 1;
+}
+
+.loading,
+.end,
+.empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 8px 0;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeletonThumb,
+.skeletonLine {
+  border-radius: calc(var(--radius) * 1.2);
+  background: var(--bg-hover);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonThumb {
+  aspect-ratio: 16 / 9;
+}
+
+.skeletonLine {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.skeletonLine:last-child {
+  width: 60%;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}

@@ -22,7 +22,11 @@ export interface PlaylistSettings {
 }
 
 /** Откуда открыт плейлист: «Закрыть» вернёт туда, а после «Скачать» элемент списка уберётся. */
-export type PlaylistSource = { kind: "links" } | { kind: "batch"; itemId: number };
+export type PlaylistSource =
+  | { kind: "links" }
+  | { kind: "batch"; itemId: number }
+  /** Из поиска или со страницы канала (этап 6). */
+  | { kind: "search" };
 
 export interface OpenPlaylist {
   info: PlaylistInfo;

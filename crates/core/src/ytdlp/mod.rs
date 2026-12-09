@@ -1,6 +1,7 @@
 //! Обёртка над yt-dlp. Только здесь формируются его аргументы (правило из AGENTS.md).
 
 pub mod errors;
+pub mod feed;
 pub mod format;
 pub mod progress;
 
@@ -193,6 +194,8 @@ pub enum LinkInfo {
 
 #[derive(Deserialize)]
 struct RawThumbnail {
+    /// У вкладок канала: `avatar_uncropped`, `banner_uncropped`; у остальных — номер.
+    id: Option<String>,
     url: Option<String>,
     width: Option<u32>,
 }
@@ -213,6 +216,12 @@ struct RawEntry {
     timestamp: Option<i64>,
     availability: Option<String>,
     live_status: Option<String>,
+    // Ниже — только для выдачи поиска и вкладок канала (feed.rs).
+    view_count: Option<f64>,
+    channel_url: Option<String>,
+    /// `@handle` канала.
+    uploader_id: Option<String>,
+    channel_follower_count: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -276,7 +285,16 @@ fn pick_thumbnail(thumbs: &[RawThumbnail]) -> Option<String> {
         .filter(|t| t.width.is_some_and(|w| w >= 240))
         .min_by_key(|t| t.width)
         .or_else(|| with_url().max_by_key(|t| t.width.unwrap_or(0)))
-        .and_then(|t| t.url.clone())
+        .and_then(|t| t.url.as_deref())
+        .map(absolute_url)
+}
+
+/// Аватарки каналов YouTube отдаёт без схемы: `//yt3.ggpht.com/…`.
+fn absolute_url(url: &str) -> String {
+    match url.strip_prefix("//") {
+        Some(rest) => format!("https://{rest}"),
+        None => url.to_owned(),
+    }
 }
 
 /// Заглушки, которыми YouTube заменяет в плейлисте недоступные видео.

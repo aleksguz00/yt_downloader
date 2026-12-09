@@ -10,8 +10,64 @@
   "pages": {
     "search": {
       "title": "Search",
-      "placeholder": "Search YouTube videos",
-      "stub": "Search with YouTube-style result cards is coming in stage 6."
+      "placeholder": "Search YouTube",
+      "submit": "Search",
+      "needComponents": "Search needs the yt-dlp component.",
+      "kind": {
+        "video": "Videos",
+        "playlist": "Playlists",
+        "channel": "Channels"
+      },
+      "orderLabel": "Order",
+      "order": {
+        "relevance": "By relevance",
+        "popularity": "By views"
+      },
+      "periodLabel": "Upload date",
+      "period": {
+        "any": "Any time",
+        "hour": "Last hour",
+        "today": "Today",
+        "week": "This week",
+        "month": "This month",
+        "year": "This year"
+      },
+      "hints": {
+        "title": "Search YouTube",
+        "find": "Find a video, playlist or channel. Filters below the search bar: what to look for, order, upload date.",
+        "actions": "“Download” on a card queues the video with default settings; the sliders button lets you pick quality, format, folder and name; the list button adds it to the links list.",
+        "channels": "The author name on a card opens their channel: videos, playlists and picking several videos at once.",
+        "link": "You can paste a link here too — it opens on the Links page."
+      },
+      "nothing": "Nothing found. Try another query or filters.",
+      "more": "Show more",
+      "loadingMore": "Loading more…",
+      "end": "No more results",
+      "views": "{{count}} views",
+      "subscribers": "{{count}} subscribers",
+      "download": "Download",
+      "downloadHint": "Download with default settings",
+      "configure": "Download…",
+      "configureHint": "Download… — choose quality, format, folder and file name",
+      "toList": "Add to the links list",
+      "inList": "Already in the links list",
+      "mark": {
+        "active": "Queued",
+        "done": "Downloaded"
+      },
+      "playlistBadge": "Playlist",
+      "openPlaylist": "Open",
+      "openChannel": "Open channel",
+      "back": "Back",
+      "loadingPlaylist": "Getting the videos of “{{title}}”…",
+      "loadingPlaylistHint": "For a big channel this can take up to a couple of minutes.",
+      "channel": {
+        "videos": "Videos",
+        "playlists": "Playlists",
+        "pick": "Pick several…",
+        "pickHint": "Open all channel videos as a list: tick the ones you need, set order and file names or merge into one file",
+        "empty": "Nothing here yet."
+      }
     },
     "links": {
       "title": "Download by link",
@@ -208,7 +264,8 @@
     "details": "Details"
   },
   "common": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "retry": "Retry"
   },
   "components": {
     "title": "Components",

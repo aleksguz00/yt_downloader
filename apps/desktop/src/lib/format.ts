@@ -28,6 +28,31 @@ export function formatRelative(unixSeconds: number, lang: string, nowMs = Date.n
   return rtf.format(Math.round(diff / 86400), "day");
 }
 
+const DAY = 86400;
+/** От крупной единицы к мелкой; длина месяца и года — средняя. */
+const AGO_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365.25 * DAY],
+  ["month", 30.44 * DAY],
+  ["week", 7 * DAY],
+  ["day", DAY],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/**
+ * Примерное время публикации → «3 года назад» / «3 years ago», как пишет YouTube.
+ * Время — приблизительное (из той же фразы YouTube), поэтому округляем, а не отбрасываем
+ * дробную часть: «4,99 года» — это «5 лет назад».
+ */
+export function formatAgo(unixSeconds: number, lang: string, nowMs = Date.now()): string {
+  const diff = Math.max(0, nowMs / 1000 - unixSeconds);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  for (const [unit, seconds] of AGO_UNITS) {
+    if (diff / seconds >= 0.95) return rtf.format(-Math.max(1, Math.round(diff / seconds)), unit);
+  }
+  return rtf.format(0, "second");
+}
+
 /** 65 → «1:05», 3725 → «1:02:05». */
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));

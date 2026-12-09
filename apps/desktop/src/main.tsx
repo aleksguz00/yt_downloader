@@ -12,6 +12,7 @@ import { DepsProvider } from "./state/DepsProvider";
 import { JobsProvider } from "./state/JobsProvider";
 import { LinksProvider } from "./state/LinksProvider";
 import { PlaylistProvider } from "./state/PlaylistProvider";
+import { SearchProvider } from "./state/SearchProvider";
 import { SettingsProvider } from "./state/SettingsProvider";
 
 installGlobalErrorLogging();
@@ -27,9 +28,11 @@ createRoot(root).render(
           <PlaylistProvider>
             <LinksProvider>
               <BatchProvider>
-                <AppUpdateProvider>
-                  <App />
-                </AppUpdateProvider>
+                <SearchProvider>
+                  <AppUpdateProvider>
+                    <App />
+                  </AppUpdateProvider>
+                </SearchProvider>
               </BatchProvider>
             </LinksProvider>
           </PlaylistProvider>

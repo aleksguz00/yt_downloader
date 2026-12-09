@@ -1,0 +1,32 @@
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.error details {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.error pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.error button {
+  flex-shrink: 0;
+  color: var(--text);
+}

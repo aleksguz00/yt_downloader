@@ -5286,7 +5286,7 @@ dependencies = [
 
 [[package]]
 name = "ytd-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dirs",
  "hex",
@@ -5312,7 +5312,7 @@ dependencies = [
 
 [[package]]
 name = "ytd-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
