@@ -37,6 +37,10 @@ impl JobEnv for TauriJobEnv {
     fn list_changed(&self, jobs: &[Job]) {
         let _ = self.0.emit(EVENT_LIST, jobs);
     }
+
+    fn job_finished(&self, job: &Job) {
+        crate::history::record(&self.0, job);
+    }
 }
 
 /// Что лежит по ссылке: видео с форматами или состав плейлиста.

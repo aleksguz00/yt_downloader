@@ -1,6 +1,6 @@
 // Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
 // Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs, search.rs,
-// account.rs и app_update.rs.
+// account.rs, history.rs и app_update.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -16,6 +16,7 @@ import type {
   FeedPage,
   FeedSource,
   FolderKind,
+  HistoryEntry,
   InstallProgress,
   Job,
   LinkInfo,
@@ -61,6 +62,19 @@ export const api = {
   /** Показать скачанный файл в файловом менеджере. */
   jobsReveal: (id: number) => invoke<void>("jobs_reveal", { id }),
 
+  /** История загрузок, новые сверху. */
+  historyList: () => invoke<HistoryEntry[]>("history_list"),
+  /** Убрать записи из истории (файлы остаются на диске). */
+  historyRemove: (ids: number[]) => invoke<void>("history_remove", { ids }),
+  historyClear: () => invoke<void>("history_clear"),
+  /** Поставить записи снова в очередь; результат обновит эти же записи. */
+  historyRetry: (ids: number[]) => invoke<Job[]>("history_retry", { ids }),
+  historyOpen: (id: number) => invoke<void>("history_open", { id }),
+  /** Показать файл в папке (файла нет — открыть саму папку). */
+  historyReveal: (id: number) => invoke<void>("history_reveal", { id }),
+  /** Системное уведомление; не показывается, пока окно активно. `true` — показано. */
+  notify: (title: string, body: string) => invoke<boolean>("notify", { title, body }),
+
   /** Текущий вход в аккаунт (без запросов в сеть); `null` — не вошли. */
   accountStatus: () => invoke<Account | null>("account_status"),
   /** Поддерживаемые браузеры и найден ли каждый на этом компьютере. */
@@ -79,7 +93,7 @@ export const api = {
   appUpdateInstall: () => invoke<void>("app_update_install"),
 };
 
-/** События из Rust (src-tauri/src/deps.rs, jobs.rs, app_update.rs). Возвращают функцию отписки. */
+/** События из Rust (src-tauri/src/deps.rs, jobs.rs, history.rs, app_update.rs). Возвращают функцию отписки. */
 export const events = {
   onDepsProgress: (cb: (p: InstallProgress) => void): Promise<UnlistenFn> =>
     listen<InstallProgress>("deps:progress", (e) => cb(e.payload)),
@@ -91,6 +105,12 @@ export const events = {
   /** Изменился состав очереди. */
   onJobsList: (cb: (jobs: Job[]) => void): Promise<UnlistenFn> =>
     listen<Job[]>("jobs:list", (e) => cb(e.payload)),
+  /** Запись истории добавлена или обновлена. */
+  onHistoryEntry: (cb: (entry: HistoryEntry) => void): Promise<UnlistenFn> =>
+    listen<HistoryEntry>("history:entry", (e) => cb(e.payload)),
+  /** Пользователь нажал на системное уведомление. */
+  onNotificationClicked: (cb: () => void): Promise<UnlistenFn> =>
+    listen("notification:clicked", () => cb()),
   onAppUpdateAvailable: (cb: (u: AppUpdate) => void): Promise<UnlistenFn> =>
     listen<AppUpdate>("app-update:available", (e) => cb(e.payload)),
   onAppUpdateProgress: (cb: (p: AppUpdateProgress) => void): Promise<UnlistenFn> =>

@@ -5,6 +5,7 @@ mod account;
 mod app_update;
 mod commands;
 mod deps;
+mod history;
 mod jobs;
 mod search;
 mod state;
@@ -14,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{Manager, RunEvent};
 use ytd_core::account::AccountStore;
 use ytd_core::deps::DependencyManager;
+use ytd_core::history::HistoryStore;
 use ytd_core::jobs::DownloadQueue;
 use ytd_core::logging::{self, LogGuard};
 use ytd_core::settings::SettingsStore;
@@ -27,6 +29,7 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_update::AppUpdateState::default())
         .setup(|app| {
@@ -53,6 +56,8 @@ fn main() {
             // Не в каталоге настроек: %LOCALAPPDATA% на Windows не синхронизируется между
             // компьютерами (в отличие от Roaming), а cookies не должны уезжать с этого.
             let account = AccountStore::open(&data_dir.join("account"));
+            // Тоже не в Roaming: в истории — пути к файлам на этом компьютере.
+            let history = HistoryStore::open(&data_dir);
             let queue = DownloadQueue::new(
                 Arc::new(jobs::TauriJobEnv(app.handle().clone())),
                 tauri::async_runtime::handle().inner().clone(),
@@ -62,12 +67,14 @@ fn main() {
                 deps,
                 queue,
                 account,
+                history,
                 config_dir,
                 log_dir,
                 cache_dir: paths.app_cache_dir()?.join("yt-dlp"),
             });
             deps::spawn_background_checks(app.handle().clone());
             app_update::spawn_background_checks(app.handle().clone());
+            history::handle_clicks(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -95,6 +102,13 @@ fn main() {
             jobs::jobs_clear_finished,
             jobs::jobs_open,
             jobs::jobs_reveal,
+            history::history_list,
+            history::history_remove,
+            history::history_clear,
+            history::history_retry,
+            history::history_open,
+            history::history_reveal,
+            history::notify,
             search::feed_page,
             account::account_status,
             account::account_browsers,

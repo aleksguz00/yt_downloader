@@ -80,7 +80,7 @@ pub struct JobGroup {
 }
 
 /// Видео, пропущенное при склейке плейлиста (PL-7).
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SkippedPart {
@@ -136,7 +136,7 @@ pub struct JobProgress {
     pub ratio: Option<f64>,
 }
 
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct JobError {
@@ -173,6 +173,9 @@ pub trait JobEnv: Send + Sync + 'static {
     fn job_changed(&self, job: &Job);
     /// Изменился состав очереди (добавление, удаление).
     fn list_changed(&self, jobs: &[Job]);
+    /// Загрузка закончилась (готово, пропущено, ошибка, отмена во время загрузки) — для истории.
+    /// Вызывается без блокировки очереди: из обработчика можно обращаться к очереди.
+    fn job_finished(&self, _job: &Job) {}
 }
 
 struct Entry {
@@ -442,7 +445,7 @@ impl DownloadQueue {
 
     async fn run(self: Arc<Self>, id: u64, cancel: watch::Receiver<bool>) {
         let result = self.execute(id, cancel).await;
-        {
+        let finished = {
             let mut inner = self.lock();
             let Some(entry) = inner.entry(id) else { return };
             match result {
@@ -484,7 +487,9 @@ impl DownloadQueue {
                 inner.reserved.remove(&path);
             }
             self.env.job_changed(&job);
-        }
+            job
+        };
+        self.env.job_finished(&finished);
         self.schedule();
     }
 
@@ -933,6 +938,7 @@ mod tests {
         tools: Option<ToolPaths>,
         events: Mutex<Vec<(u64, JobStatus)>>,
         lists: Mutex<usize>,
+        finished: Mutex<Vec<(u64, JobStatus)>>,
     }
 
     fn env(dir: &Path, tools: Option<ToolPaths>) -> Arc<TestEnv> {
@@ -941,6 +947,7 @@ mod tests {
             tools,
             events: Mutex::default(),
             lists: Mutex::default(),
+            finished: Mutex::default(),
         })
     }
 
@@ -962,6 +969,9 @@ mod tests {
         }
         fn list_changed(&self, _jobs: &[Job]) {
             *self.lists.lock().unwrap() += 1;
+        }
+        fn job_finished(&self, job: &Job) {
+            self.finished.lock().unwrap().push((job.id, job.status));
         }
     }
 
@@ -1010,6 +1020,17 @@ mod tests {
         // Повтор ставит задачу обратно в очередь.
         queue.retry(job.id).unwrap();
         wait_until(&queue, job.id, |s| s == JobStatus::Failed).await;
+        // Каждое завершение (и после повтора) сообщается истории — уже с итоговым статусом.
+        for _ in 0..50 {
+            if env.finished.lock().unwrap().len() == 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(
+            *env.finished.lock().unwrap(),
+            vec![(job.id, JobStatus::Failed), (job.id, JobStatus::Failed)]
+        );
     }
 
     #[tokio::test]

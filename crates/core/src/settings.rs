@@ -30,6 +30,8 @@ pub struct Settings {
     pub dependencies: DependencySettings,
     /// Проверять при запуске, не вышла ли новая версия приложения (UPD-6).
     pub check_app_updates: bool,
+    /// Системное уведомление, когда загрузки закончились, а окно приложения не активно (GEN-5).
+    pub notifications: bool,
 }
 
 impl Default for Settings {
@@ -40,6 +42,7 @@ impl Default for Settings {
             downloads: DownloadSettings::default(),
             dependencies: DependencySettings::default(),
             check_app_updates: true,
+            notifications: true,
         }
     }
 }

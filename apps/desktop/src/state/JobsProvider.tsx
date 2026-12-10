@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { api, describeError, events } from "../lib/api";
 import { log } from "../lib/logger";
 import { isActive, JobsContext } from "./jobs-context";
+import { useQueueNotifications } from "./useQueueNotifications";
 
 /** Очередь загрузок: живёт в Rust, здесь — её копия, обновляемая событиями. */
 export function JobsProvider({ children }: { children: ReactNode }) {
@@ -30,6 +31,8 @@ export function JobsProvider({ children }: { children: ReactNode }) {
       for (const s of subscriptions) void s.then((unlisten) => unlisten());
     };
   }, []);
+
+  useQueueNotifications(jobs);
 
   const value = {
     jobs,

@@ -82,11 +82,13 @@ crates/core/src/          ядро (без Tauri)
   playlist.rs             план плейлиста: папка и итоговые имена файлов (для предпросмотра)
   merge.rs                склейка плейлиста: ffprobe, совместимость частей, главы, запуск ffmpeg
   account.rs              вход в аккаунт: браузеры, разбор cookies.txt, AccountStore (вход, выход)
+  history.rs              история загрузок HistoryStore (history.json): запись, повтор, удаление
   ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (command() — общие аргументы и
                           cookies входа; probe_link — видео или плейлист, download), feed.rs (поиск,
                           вкладки канала, разделы аккаунта постранично), account.rs (проверка входа),
                           format.rs (аргументы выбора формата), progress.rs (разбор прогресса), errors.rs
   jobs.rs                 очередь загрузок DownloadQueue (в т. ч. склейка плейлиста); JobEnv — связь с приложением
+                          (job_finished — для истории)
   deps/                   менеджер yt-dlp/ffmpeg/Deno: platform.rs (что качать), github.rs,
                           download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
 apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
@@ -94,12 +96,15 @@ apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands
                           jobs.rs (предпросмотр ссылки, план плейлиста, команды очереди, события jobs:*),
                           search.rs (страница выдачи поиска / вкладки канала / раздела аккаунта),
                           account.rs (вход в аккаунт, проверка, выход),
+                          history.rs (команды истории, событие history:entry, уведомления notify),
                           app_update.rs (обновление самого приложения, события app-update:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
   lib/links.ts            разбор вставленного текста в список ссылок, ключ повтора видео
   lib/playlist.ts         плейлист: сортировка, диапазон «1-10, 15», шаблоны имён
   lib/feed.ts, cache.ts   лента карточек (страницы без повторов); кэш сведений в памяти (выдача, probe_url)
+  lib/history.ts          история: фильтр, поиск, плейлисты одной строкой, дни
+  lib/notify.ts           итог «прогона» очереди для уведомления (useQueueNotifications в JobsProvider)
   state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
                           очередь загрузок (JobsProvider), черновик «Ссылок» (LinksProvider),
                           список ссылок (BatchProvider), открытый плейлист (PlaylistProvider,

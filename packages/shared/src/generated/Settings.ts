@@ -14,4 +14,8 @@ export type Settings = { language: Language, theme: Theme, downloads: DownloadSe
 /**
  * Проверять при запуске, не вышла ли новая версия приложения (UPD-6).
  */
-checkAppUpdates: boolean, };
+checkAppUpdates: boolean, 
+/**
+ * Системное уведомление, когда загрузки закончились, а окно приложения не активно (GEN-5).
+ */
+notifications: boolean, };

@@ -1,9 +1,9 @@
 //! Понятные причины ошибок yt-dlp (по тексту сообщения).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum DownloadErrorKind {
@@ -41,6 +41,9 @@ pub enum DownloadErrorKind {
     ToolsMissing,
     /// ffmpeg не смог склеить плейлист в один файл.
     MergeFailed,
+    /// Всё остальное. Причина из истории, записанная более новой версией приложения,
+    /// при чтении тоже становится `Unknown`.
+    #[serde(other)]
     Unknown,
 }
 

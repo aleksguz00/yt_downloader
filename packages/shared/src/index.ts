@@ -34,6 +34,8 @@ export type { FeedVideo } from "./generated/FeedVideo";
 export type { FileExistsPolicy } from "./generated/FileExistsPolicy";
 export type { FolderKind } from "./generated/FolderKind";
 export type { FormatOptions } from "./generated/FormatOptions";
+export type { HistoryEntry } from "./generated/HistoryEntry";
+export type { HistoryStatus } from "./generated/HistoryStatus";
 export type { InstallPhase } from "./generated/InstallPhase";
 export type { InstallProgress } from "./generated/InstallProgress";
 export type { Job } from "./generated/Job";

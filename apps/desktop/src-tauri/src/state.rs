@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use ytd_core::account::AccountStore;
 use ytd_core::deps::{DependencyManager, Tool};
+use ytd_core::history::HistoryStore;
 use ytd_core::jobs::DownloadQueue;
 use ytd_core::settings::SettingsStore;
 use ytd_core::ytdlp::ToolPaths;
@@ -15,6 +16,8 @@ pub struct AppState {
     pub queue: Arc<DownloadQueue>,
     /// Вход в аккаунт YouTube (этап 7).
     pub account: AccountStore,
+    /// История загрузок (этап 8).
+    pub history: HistoryStore,
     pub config_dir: PathBuf,
     pub log_dir: PathBuf,
     pub cache_dir: PathBuf,

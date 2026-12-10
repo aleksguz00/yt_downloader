@@ -215,6 +215,17 @@ export function SettingsPage() {
               ))}
             </select>
           </Row>
+
+          <Row label={t("settings.notifications")} hint={t("settings.notificationsHint")}>
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={settings.notifications}
+                onChange={(e) => save((s) => ({ ...s, notifications: e.target.checked }))}
+              />
+              {t("settings.notificationsOn")}
+            </label>
+          </Row>
         </Section>
 
         <Section title={t("settings.about")} area="about">

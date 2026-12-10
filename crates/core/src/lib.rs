@@ -7,6 +7,7 @@ pub mod account;
 pub mod deps;
 pub mod error;
 pub mod fsutil;
+pub mod history;
 pub mod http;
 pub mod info;
 pub mod jobs;

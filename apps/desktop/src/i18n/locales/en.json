@@ -3,6 +3,7 @@
     "search": "Search",
     "links": "Links",
     "queue": "Queue",
+    "history": "History",
     "account": "Account",
     "settings": "Settings",
     "components": "Components"
@@ -203,6 +204,34 @@
       "groupCanceled": "canceled: {{count}}",
       "groupActive": "in progress: {{count}}"
     },
+    "history": {
+      "title": "Download history",
+      "empty": "Downloaded videos will appear here — with date, folder and the “Open” and “Show in folder” buttons.",
+      "goSearch": "Find videos",
+      "loadFailed": "Could not load the history",
+      "search": "Search history",
+      "filterAll": "All",
+      "filterDone": "Downloaded",
+      "filterFailed": "Failed",
+      "nothingFound": "Nothing found.",
+      "showMore": "Show more ({{count}} left)",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "clear": "Clear history",
+      "clearConfirm": "Clear the whole history? Downloaded files stay on disk.",
+      "cancel": "Cancel",
+      "remove": "Remove from history",
+      "removeGroup": "Remove playlist from history",
+      "fileMissing": "File was deleted or moved",
+      "openFolder": "Open folder",
+      "downloadAgain": "Download again",
+      "requeued": "Queued again…",
+      "group": "Playlist “{{title}}”",
+      "groupDone": "{{count}} of {{total}} done",
+      "groupFailed": "failed: {{count}}",
+      "groupMissing": "files missing: {{count}}",
+      "retryGroup": "Retry ({{count}})"
+    },
     "account": {
       "title": "Account",
       "needComponents": "Signing in needs the yt-dlp component.",
@@ -310,6 +339,9 @@
     "onFileExistsOverwrite": "Overwrite",
     "onFileExistsSkip": "Skip",
     "maxParallel": "Parallel downloads",
+    "notifications": "Notifications",
+    "notificationsOn": "Notify when downloads finish",
+    "notificationsHint": "A system notification — only when the app window is not active.",
     "about": "About",
     "version": "Version",
     "platform": "System",
@@ -492,5 +524,15 @@
     "ageRestricted": "The age-restricted video didn't open even with your account: its age may not be verified. Check the sign-in on the Account page",
     "loginRequired": "No access even with your account: members-only or private video, or the sign-in has expired (check on the Account page)",
     "playlistUnavailable": "The playlist is private or doesn't exist — your account has no access to it"
+  },
+  "notify": {
+    "doneOne": "Download finished",
+    "failedOne": "Download failed",
+    "many": "Downloads finished",
+    "manyWithErrors": "Downloads finished with errors",
+    "playlist": "Playlist “{{title}}”",
+    "done": "done: {{count}}",
+    "failed": "failed: {{count}}",
+    "existing": "already there: {{count}}"
   }
 }

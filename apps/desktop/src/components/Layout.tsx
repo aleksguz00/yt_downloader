@@ -1,16 +1,19 @@
 import {
   CircleUser,
   Download,
+  History,
   Link2,
   type LucideIcon,
   Package,
   Search,
   Settings,
 } from "lucide-react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useNavigate } from "react-router";
 
 import type ru from "../i18n/locales/ru.json";
+import { events } from "../lib/api";
 import { useDeps } from "../state/deps-context";
 import { useJobs } from "../state/jobs-context";
 import { AppUpdateCard } from "./AppUpdateCard";
@@ -33,10 +36,17 @@ interface NavEntry {
 export function Layout() {
   const { needsAttention } = useDeps();
   const { activeCount } = useJobs();
+  const navigate = useNavigate();
+  // Нажали на уведомление о завершении загрузок — показываем очередь.
+  useEffect(() => {
+    const subscription = events.onNotificationClicked(() => void navigate("/queue"));
+    return () => void subscription.then((unlisten) => unlisten());
+  }, [navigate]);
   const mainNav: NavEntry[] = [
     { to: "/search", navKey: "search", icon: Search },
     { to: "/links", navKey: "links", icon: Link2 },
     { to: "/queue", navKey: "queue", icon: Download, badge: activeCount },
+    { to: "/history", navKey: "history", icon: History },
     { to: "/account", navKey: "account", icon: CircleUser },
   ];
   const bottomNav: NavEntry[] = [
