@@ -567,8 +567,8 @@ mod tests {
         let json = r#"{
             "_type": "playlist", "id": "q", "title": "q", "extractor": "youtube:search_url",
             "entries": [
-                {"_type": "url", "ie_key": "Youtube", "id": "JDfo2Lc7iLU",
-                 "url": "https://www.youtube.com/watch?v=JDfo2Lc7iLU", "title": "Kernel",
+                {"_type": "url", "ie_key": "Youtube", "id": "Xy7_kL3-mN9",
+                 "url": "https://www.youtube.com/watch?v=Xy7_kL3-mN9", "title": "Kernel",
                  "duration": 364, "channel": "Denshi",
                  "channel_url": "https://www.youtube.com/channel/UCN",
                  "thumbnails": [{"url": "https://i.ytimg.com/a.jpg", "width": 360, "height": 202},
@@ -580,8 +580,8 @@ mod tests {
                 {"_type": "url", "ie_key": "YoutubeTab", "id": "PLx", "title": "Course",
                  "url": "https://www.youtube.com/playlist?list=PLx", "channel": "Author",
                  "thumbnails": [{"url": "https://i.ytimg.com/p.jpg", "width": 360}]},
-                {"_type": "url", "ie_key": "YoutubeTab", "id": "UCk", "title": "Kernel Recipes",
-                 "url": "https://www.youtube.com/channel/UCk", "uploader_id": "@KernelRecipes",
+                {"_type": "url", "ie_key": "YoutubeTab", "id": "UCk", "title": "Example Talks",
+                 "url": "https://www.youtube.com/channel/UCk", "uploader_id": "@ExampleTalks",
                  "channel_follower_count": 8620,
                  "thumbnails": [{"url": "//yt3.ggpht.com/s88", "width": 88},
                                 {"url": "//yt3.ggpht.com/s176", "width": 176}]},
@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(live.problem, Some(DownloadErrorKind::Live));
         assert_eq!(live.url, "https://www.youtube.com/watch?v=live1");
         assert_eq!(p.channel.as_deref(), Some("Author"));
-        assert_eq!(c.handle.as_deref(), Some("@KernelRecipes"));
+        assert_eq!(c.handle.as_deref(), Some("@ExampleTalks"));
         assert_eq!(c.subscribers, Some(8620));
         assert_eq!(c.thumbnail.as_deref(), Some("https://yt3.ggpht.com/s176"));
 
@@ -626,9 +626,9 @@ mod tests {
     #[test]
     fn parses_channel_tab() {
         let json = r#"{
-            "_type": "playlist", "id": "UCk", "title": "Kernel Recipes - Playlists",
-            "channel": "Kernel Recipes", "channel_url": "https://www.youtube.com/channel/UCk",
-            "uploader_id": "@KernelRecipes", "channel_follower_count": 8620,
+            "_type": "playlist", "id": "UCk", "title": "Example Talks - Playlists",
+            "channel": "Example Talks", "channel_url": "https://www.youtube.com/channel/UCk",
+            "uploader_id": "@ExampleTalks", "channel_follower_count": 8620,
             "thumbnails": [
                 {"id": "banner_uncropped", "url": "https://yt3.googleusercontent.com/banner"},
                 {"id": "avatar_uncropped", "url": "https://yt3.googleusercontent.com/avatar"}
@@ -644,7 +644,7 @@ mod tests {
         };
         let page = parse_feed(json, &source, 20, false).unwrap();
         let header = page.channel.unwrap();
-        assert_eq!(header.title, "Kernel Recipes");
+        assert_eq!(header.title, "Example Talks");
         assert_eq!(
             header.videos_url,
             "https://www.youtube.com/channel/UCk/videos"
@@ -656,7 +656,7 @@ mod tests {
         let [FeedItem::Playlist(p)] = page.items.as_slice() else {
             panic!("expected one playlist");
         };
-        assert_eq!(p.channel.as_deref(), Some("Kernel Recipes"));
+        assert_eq!(p.channel.as_deref(), Some("Example Talks"));
     }
 
     use crate::ytdlp::tests::managed_ytdlp;

@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn leaves_regular_text_untouched() {
         let s =
-            "downloading https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123 to /home/u/Видео";
+            "downloading https://www.youtube.com/watch?v=Ab1_cD2-eF3&list=PL123 to /home/u/Видео";
         assert_eq!(redact(s), s);
     }
 }

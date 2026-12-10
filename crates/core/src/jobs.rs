@@ -1333,6 +1333,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let env = env(dir.path(), Some(tools));
         let queue = DownloadQueue::new(env.clone(), tokio::runtime::Handle::current());
+        // «Me at the zoo» (2005) — 19 секунд, первое видео YouTube, от его сооснователя.
+        // Для настоящих тестов — только такие видео или под свободной лицензией.
         let url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
 
         // Два одинаковых задания: второе получает имя «Test (1).mp4».
@@ -1361,6 +1363,7 @@ mod tests {
         assert!(path.is_file(), "{path:?} must exist");
 
         // Отмена большого видео во время скачивания: процесс завершён, мусора нет.
+        // «Big Buck Bunny» от Blender Foundation — лицензия CC BY.
         let mut big = request("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
         big.title = Some("Big".into());
         big.options.max_height = Some(1080);
