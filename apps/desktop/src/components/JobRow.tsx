@@ -16,7 +16,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatBytes, formatDuration } from "../lib/format";
-import { useErrorText } from "../lib/useErrorText";
+import { useDownloadErrorText, useErrorText } from "../lib/useErrorText";
 import { useDeps } from "../state/deps-context";
 import { isActive, useJobs } from "../state/jobs-context";
 import styles from "./JobRow.module.css";
@@ -37,6 +37,7 @@ export function JobRow({ job }: { job: Job }) {
   const { t, i18n } = useTranslation();
   const jobs = useJobs();
   const errorText = useErrorText();
+  const downloadText = useDownloadErrorText();
   const [error, setError] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [showSkipped, setShowSkipped] = useState(false);
@@ -111,7 +112,7 @@ export function JobRow({ job }: { job: Job }) {
       line = [t("jobs.status.skipped"), fileName].filter(Boolean).join(" · ");
       break;
     case "failed":
-      line = job.error ? t(`downloadErrors.${job.error.kind}`) : t("jobs.status.failed");
+      line = job.error ? downloadText(job.error.kind) : t("jobs.status.failed");
       break;
     case "canceled":
       line = t("jobs.status.canceled");
@@ -171,7 +172,7 @@ export function JobRow({ job }: { job: Job }) {
           <ul className={styles.skipped}>
             {job.skipped.map((s, i) => (
               <li key={i}>
-                {s.title} — {t(`downloadErrors.${s.reason}`)}
+                {s.title} — {downloadText(s.reason)}
               </li>
             ))}
           </ul>

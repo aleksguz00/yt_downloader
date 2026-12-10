@@ -1,11 +1,13 @@
 //! Обёртка над yt-dlp. Только здесь формируются его аргументы (правило из AGENTS.md).
 
+pub mod account;
 pub mod errors;
 pub mod feed;
 pub mod format;
 pub mod progress;
 
 use std::ffi::OsString;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -15,14 +17,16 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 use ts_rs::TS;
 
+use crate::account::{BrowserCookies, RUN_PREFIX, temp_name};
+use crate::fsutil::write_private_atomic;
 use crate::process;
 use crate::{Error, Result};
 
-use self::errors::{DownloadErrorKind, classify};
+use self::errors::{DownloadErrorKind, classify, mentions_expired_cookies};
 use self::format::FormatOptions;
 use self::progress::{Line, Tracker};
 
-/// Пути к программам, которые нужны yt-dlp.
+/// Пути к программам, которые нужны yt-dlp, и вход в аккаунт.
 #[derive(Debug, Clone)]
 pub struct ToolPaths {
     pub ytdlp: PathBuf,
@@ -30,6 +34,89 @@ pub struct ToolPaths {
     pub deno: Option<PathBuf>,
     /// Кэш yt-dlp (данные плеера YouTube) — ускоряет повторные запросы.
     pub cache_dir: Option<PathBuf>,
+    /// Вход в аккаунт YouTube (этап 7); `None` — без входа.
+    pub cookies: Option<Cookies>,
+}
+
+impl ToolPaths {
+    pub fn signed_in(&self) -> bool {
+        self.cookies.is_some()
+    }
+}
+
+/// Откуда yt-dlp берёт cookies аккаунта.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cookies {
+    /// `--cookies-from-browser`: читать при каждом запуске из браузера.
+    Browser(BrowserCookies),
+    /// `--cookies`: файл cookies.txt в каталоге аккаунта (его не меняем — см. [`command`]).
+    File(PathBuf),
+}
+
+/// `браузер[+хранилище][:профиль]` для `--cookies-from-browser`.
+fn browser_spec(b: &BrowserCookies) -> OsString {
+    let mut spec = OsString::from(b.browser.ytdlp_name());
+    if let Some(keyring) = b.keyring {
+        spec.push("+");
+        spec.push(keyring.id());
+    }
+    // Браузеру, которого yt-dlp не знает, профиль — это путь: имя профиля ищется в его папке.
+    let profile = match (b.browser.profiles_root(), &b.profile) {
+        (Some(root), Some(p)) if !is_path(p) => Some(root.join(p).into_os_string()),
+        (Some(root), None) => Some(root.into_os_string()),
+        (_, p) => p.as_ref().map(OsString::from),
+    };
+    if let Some(profile) = profile {
+        spec.push(":");
+        spec.push(profile);
+    }
+    spec
+}
+
+/// Как yt-dlp отличает путь к профилю от имени профиля.
+fn is_path(profile: &str) -> bool {
+    profile.contains(std::path::MAIN_SEPARATOR) || profile.contains('/')
+}
+
+/// Копия cookies.txt для одного запуска yt-dlp; удаляется вместе с командой.
+#[derive(Debug)]
+struct CookieCopy(PathBuf);
+
+impl CookieCopy {
+    fn new(master: &Path) -> Result<Self> {
+        let dir = master
+            .parent()
+            .ok_or_else(|| Error::NotFound(format!("folder of {}", master.display())))?;
+        let bytes = std::fs::read(master).map_err(|e| Error::io(master, e))?;
+        let path = dir.join(temp_name(RUN_PREFIX));
+        write_private_atomic(&path, &bytes)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for CookieCopy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Команда yt-dlp. Держит копию cookies.txt, пока команда (и запущенный процесс) нужна.
+pub(crate) struct YtCommand {
+    cmd: tokio::process::Command,
+    _cookies: Option<CookieCopy>,
+}
+
+impl Deref for YtCommand {
+    type Target = tokio::process::Command;
+    fn deref(&self) -> &Self::Target {
+        &self.cmd
+    }
+}
+
+impl DerefMut for YtCommand {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.cmd
+    }
 }
 
 /// Сведения о ссылке. С запасом: состав большого плейлиста (тысячи видео) yt-dlp получает
@@ -37,8 +124,11 @@ pub struct ToolPaths {
 const PROBE_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Общие аргументы: не читать пользовательский конфиг yt-dlp (поведение должно быть
-/// предсказуемым), без цветов, пути к ffmpeg и Deno.
-fn command(paths: &ToolPaths) -> tokio::process::Command {
+/// предсказуемым), без цветов, пути к ffmpeg и Deno, вход в аккаунт.
+///
+/// cookies.txt yt-dlp при выходе перезаписывает (не атомарно), поэтому каждый запуск
+/// получает свою копию: параллельные загрузки не испортят друг другу файл.
+fn command(paths: &ToolPaths) -> Result<YtCommand> {
     let mut cmd = process::command(&paths.ytdlp);
     // То же для самого Python (на случай вывода мимо механизмов yt-dlp).
     cmd.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
@@ -57,13 +147,43 @@ fn command(paths: &ToolPaths) -> tokio::process::Command {
     if let Some(ffmpeg) = &paths.ffmpeg {
         cmd.arg("--ffmpeg-location").arg(ffmpeg);
     }
-    cmd
+    let cookies = match &paths.cookies {
+        None => None,
+        Some(Cookies::Browser(b)) => {
+            cmd.arg("--cookies-from-browser").arg(browser_spec(b));
+            None
+        }
+        Some(Cookies::File(master)) => {
+            let copy = CookieCopy::new(master)?;
+            cmd.arg("--cookies").arg(&copy.0);
+            Some(copy)
+        }
+    };
+    Ok(YtCommand {
+        cmd,
+        _cookies: cookies,
+    })
 }
 
 fn download_error(message: String) -> Error {
     Error::Download {
         kind: classify(&message),
         message,
+    }
+}
+
+/// Ошибка по stderr неудачного запуска. Если YouTube по дороге отозвал cookies, причина —
+/// устаревший вход, а не «видео недоступно».
+fn stderr_error(stderr: &str) -> Error {
+    let message = error_from_stderr(stderr);
+    let expired = mentions_expired_cookies(stderr);
+    Error::Download {
+        kind: classify(&message).with_expired_cookies(expired),
+        message: if expired {
+            format!("{message} (YouTube account cookies are no longer valid)")
+        } else {
+            message
+        },
     }
 }
 
@@ -300,7 +420,9 @@ fn absolute_url(url: &str) -> String {
 /// Заглушки, которыми YouTube заменяет в плейлисте недоступные видео.
 const UNAVAILABLE_TITLES: [&str; 3] = ["[Private video]", "[Deleted video]", "[Unavailable video]"];
 
-fn entry_problem(e: &RawEntry) -> Option<DownloadErrorKind> {
+/// `signed_in` — с входом видео «для участников канала» и подобные не помечаются
+/// недоступными: может быть, у этого аккаунта доступ есть (ACC-5).
+fn entry_problem(e: &RawEntry, signed_in: bool) -> Option<DownloadErrorKind> {
     use DownloadErrorKind::*;
     if e.title
         .as_deref()
@@ -317,13 +439,15 @@ fn entry_problem(e: &RawEntry) -> Option<DownloadErrorKind> {
     }
     match e.availability.as_deref() {
         Some("private") => return Some(Unavailable),
-        Some("needs_auth" | "subscriber_only" | "premium_only") => return Some(LoginRequired),
+        Some("needs_auth" | "subscriber_only" | "premium_only") if !signed_in => {
+            return Some(LoginRequired);
+        }
         _ => {}
     }
     matches!(e.live_status.as_deref(), Some("is_live" | "is_upcoming")).then_some(Live)
 }
 
-fn parse_playlist(raw: RawInfo, url: &str) -> PlaylistInfo {
+fn parse_playlist(raw: RawInfo, url: &str, signed_in: bool) -> PlaylistInfo {
     let entries = raw
         .entries
         .into_iter()
@@ -344,7 +468,7 @@ fn parse_playlist(raw: RawInfo, url: &str) -> PlaylistInfo {
         .enumerate()
         .map(|(i, (e, id, url))| PlaylistEntry {
             index: u32::try_from(i + 1).unwrap_or(u32::MAX),
-            problem: entry_problem(&e),
+            problem: entry_problem(&e, signed_in),
             title: e.title.unwrap_or_else(|| url.clone()),
             channel: e.channel.or(e.uploader),
             duration: e.duration,
@@ -364,10 +488,10 @@ fn parse_playlist(raw: RawInfo, url: &str) -> PlaylistInfo {
     }
 }
 
-fn parse_link(json: &str, url: &str) -> Result<LinkInfo> {
+fn parse_link(json: &str, url: &str, signed_in: bool) -> Result<LinkInfo> {
     let raw: RawInfo = serde_json::from_str(json)?;
     if raw.kind.as_deref() == Some("playlist") {
-        return Ok(LinkInfo::Playlist(parse_playlist(raw, url)));
+        return Ok(LinkInfo::Playlist(parse_playlist(raw, url, signed_in)));
     }
     parse_video(raw, url).map(LinkInfo::Video)
 }
@@ -431,7 +555,7 @@ fn parse_video(raw: RawInfo, url: &str) -> Result<VideoInfo> {
 
 /// Сведения по ссылке: видео (название, превью, форматы) или состав плейлиста.
 pub async fn probe_link(paths: &ToolPaths, url: &str) -> Result<LinkInfo> {
-    let mut cmd = command(paths);
+    let mut cmd = command(paths)?;
     // --flat-playlist: у плейлиста — только список видео, без запроса по каждому (медленно).
     // approximate_date: примерная дата у видео плейлиста («3 года назад») — для сортировки.
     cmd.args(["-J", "--flat-playlist"])
@@ -444,11 +568,13 @@ pub async fn probe_link(paths: &ToolPaths, url: &str) -> Result<LinkInfo> {
         .map_err(|_| download_error("timed out while fetching video info".into()))?
         .map_err(|e| Error::ToolFailed(format!("cannot start yt-dlp: {e}")))?;
     if !output.status.success() {
-        return Err(download_error(error_from_stderr(&String::from_utf8_lossy(
-            &output.stderr,
-        ))));
+        return Err(stderr_error(&String::from_utf8_lossy(&output.stderr)));
     }
-    parse_link(&String::from_utf8_lossy(&output.stdout), url)
+    parse_link(
+        &String::from_utf8_lossy(&output.stdout),
+        url,
+        paths.signed_in(),
+    )
 }
 
 /// Сведения об одном видео; плейлист — ошибка [`DownloadErrorKind::Playlist`].
@@ -526,7 +652,7 @@ pub async fn download(
     on_spawn: impl FnOnce(u32),
     mut on_event: impl FnMut(Event),
 ) -> std::result::Result<PathBuf, Failure> {
-    let mut cmd = command(paths);
+    let mut cmd = command(paths)?;
     cmd.args(spec.options.args())
         .args(progress::PROGRESS_ARGS)
         .arg("--no-mtime") // дата файла = дата скачивания, а не публикации
@@ -568,9 +694,11 @@ pub async fn download(
     let mut final_path: Option<PathBuf> = None;
     let mut last_error: Option<String> = None;
     let mut stderr_tail: Vec<String> = Vec::new();
+    let mut cookies_expired = false;
 
     let mut handle = |raw: Vec<u8>, from_stderr: bool| {
         let line = String::from_utf8_lossy(&raw).into_owned();
+        cookies_expired |= from_stderr && mentions_expired_cookies(&line);
         match progress::parse_line(&line) {
             Line::Start { part_sizes } => tracker.on_start(part_sizes),
             Line::Download(tick) => {
@@ -637,7 +765,7 @@ pub async fn download(
         .or_else(|| stderr_tail.last().map(|l| l.trim().to_owned()))
         .unwrap_or_else(|| format!("yt-dlp exited with {status}"));
     Err(Failure::Error {
-        kind: classify(&message),
+        kind: classify(&message).with_expired_cookies(cookies_expired),
         message,
     })
 }
@@ -674,11 +802,11 @@ pub fn cleanup_partials(dir: &Path, base: &str) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn parse_info(json: &str, url: &str) -> Result<VideoInfo> {
-        parse_link(json, url)?.into_video()
+        parse_link(json, url, false)?.into_video()
     }
 
     #[test]
@@ -755,7 +883,7 @@ mod tests {
                  "url": "https://www.youtube.com/playlist?list=PL2", "title": "Nested"}
             ]
         }"#;
-        let LinkInfo::Playlist(pl) = parse_link(json, "u").unwrap() else {
+        let LinkInfo::Playlist(pl) = parse_link(json, "u", false).unwrap() else {
             panic!("expected a playlist");
         };
         assert_eq!(
@@ -774,6 +902,147 @@ mod tests {
         assert_eq!(e[2].url, "https://www.youtube.com/watch?v=ccccccccccc");
         assert_eq!(e[2].problem, Some(DownloadErrorKind::Live));
         assert_eq!(e[3].problem, Some(DownloadErrorKind::Playlist));
+    }
+
+    fn args(cmd: &YtCommand) -> Vec<String> {
+        cmd.as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    /// yt-dlp и Deno, установленные приложением, — для тестов с настоящим YouTube.
+    pub(crate) fn managed_ytdlp() -> ToolPaths {
+        let bin = dirs::data_local_dir()
+            .expect("data dir")
+            .join("io.github.ytdownloader.desktop")
+            .join("bin");
+        let manager = crate::deps::DependencyManager::new(bin).unwrap();
+        let tool = |t| manager.resolve(t, crate::deps::ToolSource::Managed);
+        ToolPaths {
+            ytdlp: tool(crate::deps::Tool::YtDlp).expect("install components in the app first"),
+            ffmpeg: None,
+            deno: tool(crate::deps::Tool::Deno),
+            cache_dir: None,
+            cookies: None,
+        }
+    }
+
+    pub(crate) fn paths(cookies: Option<Cookies>) -> ToolPaths {
+        ToolPaths {
+            ytdlp: "yt-dlp".into(),
+            ffmpeg: None,
+            deno: None,
+            cache_dir: None,
+            cookies,
+        }
+    }
+
+    #[test]
+    fn browser_cookies_args() {
+        use crate::account::{Browser, Keyring};
+        let cookies = |profile: Option<&str>, keyring| {
+            Cookies::Browser(BrowserCookies {
+                browser: Browser::Chrome,
+                profile: profile.map(Into::into),
+                keyring,
+            })
+        };
+        let cmd = command(&paths(Some(cookies(None, None)))).unwrap();
+        let a = args(&cmd);
+        let i = a
+            .iter()
+            .position(|x| x == "--cookies-from-browser")
+            .unwrap();
+        assert_eq!(a[i + 1], "chrome");
+        let spec = |c| {
+            let Cookies::Browser(b) = c else {
+                unreachable!()
+            };
+            browser_spec(&b)
+        };
+        assert_eq!(
+            spec(cookies(Some("Profile 1"), Some(Keyring::GnomeKeyring))),
+            "chrome+gnomekeyring:Profile 1"
+        );
+
+        // Zen — это Firefox с другой папкой профилей: yt-dlp получает путь к ней.
+        let zen = |profile: Option<&str>| {
+            browser_spec(&BrowserCookies {
+                browser: Browser::Zen,
+                profile: profile.map(Into::into),
+                keyring: None,
+            })
+        };
+        let root = Browser::Zen.profiles_root().unwrap();
+        let firefox = |p: &Path| {
+            let mut s = OsString::from("firefox:");
+            s.push(p);
+            s
+        };
+        assert_eq!(zen(None), firefox(&root));
+        assert_eq!(zen(Some("abc.Default")), firefox(&root.join("abc.Default")));
+        let own = std::env::temp_dir().join("zen-profile");
+        assert_eq!(zen(own.to_str()), firefox(&own));
+        assert!(
+            !args(&command(&paths(None)).unwrap())
+                .iter()
+                .any(|a| a.starts_with("--cookies"))
+        );
+    }
+
+    #[test]
+    fn file_cookies_get_a_private_copy_per_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let master = dir.path().join("cookies.txt");
+        std::fs::write(&master, "data").unwrap();
+        let p = paths(Some(Cookies::File(master.clone())));
+        let (one, two) = (command(&p).unwrap(), command(&p).unwrap());
+        let copy_of = |cmd: &YtCommand| {
+            let a = args(cmd);
+            let i = a.iter().position(|x| x == "--cookies").unwrap();
+            PathBuf::from(&a[i + 1])
+        };
+        let (c1, c2) = (copy_of(&one), copy_of(&two));
+        assert_ne!(c1, master);
+        assert_ne!(c1, c2, "parallel runs must not share a file");
+        assert_eq!(std::fs::read_to_string(&c1).unwrap(), "data");
+        drop(one);
+        assert!(!c1.exists());
+        assert!(c2.exists());
+        drop(two);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        // Файла нет (вышли из аккаунта в другом окне) — ошибка, а не запуск без входа.
+        std::fs::remove_file(&master).unwrap();
+        assert!(command(&p).is_err());
+    }
+
+    #[test]
+    fn members_only_entries_are_open_after_sign_in() {
+        let json = r#"{"_type": "playlist", "id": "PL", "entries": [
+            {"_type": "url", "ie_key": "Youtube", "id": "m", "title": "Members",
+             "availability": "subscriber_only"}
+        ]}"#;
+        let problem = |signed_in| {
+            let LinkInfo::Playlist(pl) = parse_link(json, "u", signed_in).unwrap() else {
+                panic!("expected a playlist");
+            };
+            pl.entries[0].problem
+        };
+        assert_eq!(problem(false), Some(DownloadErrorKind::LoginRequired));
+        assert_eq!(problem(true), None);
+    }
+
+    #[test]
+    fn expired_cookies_change_the_reason() {
+        let stderr = "WARNING: [youtube] The provided YouTube account cookies are no longer valid.\n\
+                      ERROR: [youtube] x: Sign in to confirm your age.\n";
+        let Error::Download { kind, message } = stderr_error(stderr) else {
+            panic!("download error expected");
+        };
+        assert_eq!(kind, DownloadErrorKind::CookiesExpired);
+        assert!(message.starts_with("[youtube] x: Sign in to confirm your age."));
     }
 
     #[test]

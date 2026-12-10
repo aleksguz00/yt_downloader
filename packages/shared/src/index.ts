@@ -1,16 +1,22 @@
 // Типы в ./generated создаются автоматически из Rust-структур ядра (crates/core)
 // командой `pnpm gen:types`. Руками их не править — изменения затрутся.
 
+export type { Account } from "./generated/Account";
+export type { AccountFeed } from "./generated/AccountFeed";
 export type { AppInfo } from "./generated/AppInfo";
 export type { AppUpdate } from "./generated/AppUpdate";
 export type { AppUpdateProgress } from "./generated/AppUpdateProgress";
 export type { AudioCodec } from "./generated/AudioCodec";
 export type { AudioFormat } from "./generated/AudioFormat";
 export type { AudioTrack } from "./generated/AudioTrack";
+export type { Browser } from "./generated/Browser";
+export type { BrowserCookies } from "./generated/BrowserCookies";
+export type { BrowserInfo } from "./generated/BrowserInfo";
 export type { ChannelHeader } from "./generated/ChannelHeader";
 export type { ChannelTab } from "./generated/ChannelTab";
 export type { CodecPreference } from "./generated/CodecPreference";
 export type { Container } from "./generated/Container";
+export type { CookieSource } from "./generated/CookieSource";
 export type { DependencySettings } from "./generated/DependencySettings";
 export type { DepsOverview } from "./generated/DepsOverview";
 export type { DownloadErrorKind } from "./generated/DownloadErrorKind";
@@ -35,8 +41,10 @@ export type { JobError } from "./generated/JobError";
 export type { JobGroup } from "./generated/JobGroup";
 export type { JobProgress } from "./generated/JobProgress";
 export type { JobStatus } from "./generated/JobStatus";
+export type { Keyring } from "./generated/Keyring";
 export type { Language } from "./generated/Language";
 export type { LinkInfo } from "./generated/LinkInfo";
+export type { LoginRequest } from "./generated/LoginRequest";
 export type { MergePart } from "./generated/MergePart";
 export type { NameTemplate } from "./generated/NameTemplate";
 export type { OutputDirSource } from "./generated/OutputDirSource";

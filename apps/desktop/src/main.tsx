@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import { installGlobalErrorLogging } from "./lib/logger";
+import { AccountProvider } from "./state/AccountProvider";
 import { AppUpdateProvider } from "./state/AppUpdateProvider";
 import { BatchProvider } from "./state/BatchProvider";
 import { DepsProvider } from "./state/DepsProvider";
@@ -23,21 +24,24 @@ if (!root) throw new Error("#root element not found");
 createRoot(root).render(
   <StrictMode>
     <SettingsProvider>
-      <DepsProvider>
-        <JobsProvider>
-          <PlaylistProvider>
-            <LinksProvider>
-              <BatchProvider>
-                <SearchProvider>
-                  <AppUpdateProvider>
-                    <App />
-                  </AppUpdateProvider>
-                </SearchProvider>
-              </BatchProvider>
-            </LinksProvider>
-          </PlaylistProvider>
-        </JobsProvider>
-      </DepsProvider>
+      {/* Выше остальных: от входа в аккаунт зависят тексты ошибок во всём приложении. */}
+      <AccountProvider>
+        <DepsProvider>
+          <JobsProvider>
+            <PlaylistProvider>
+              <LinksProvider>
+                <BatchProvider>
+                  <SearchProvider>
+                    <AppUpdateProvider>
+                      <App />
+                    </AppUpdateProvider>
+                  </SearchProvider>
+                </BatchProvider>
+              </LinksProvider>
+            </PlaylistProvider>
+          </JobsProvider>
+        </DepsProvider>
+      </AccountProvider>
     </SettingsProvider>
   </StrictMode>,
 );

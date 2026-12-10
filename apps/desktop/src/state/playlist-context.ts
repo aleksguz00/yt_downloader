@@ -25,8 +25,8 @@ export interface PlaylistSettings {
 export type PlaylistSource =
   | { kind: "links" }
   | { kind: "batch"; itemId: number }
-  /** Из поиска или со страницы канала (этап 6). */
-  | { kind: "search" };
+  /** Из ленты карточек: поиск, канал, аккаунт (этапы 6–7). */
+  | { kind: "browse" };
 
 export interface OpenPlaylist {
   info: PlaylistInfo;

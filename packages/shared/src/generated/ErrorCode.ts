@@ -3,4 +3,4 @@
 /**
  * Машиночитаемый код ошибки: по нему UI выбирает перевод сообщения.
  */
-export type ErrorCode = "io" | "invalidSettings" | "network" | "checksum" | "unsupportedPlatform" | "toolFailed" | "busy" | "notFound" | "download" | "internal";
+export type ErrorCode = "io" | "invalidSettings" | "network" | "checksum" | "unsupportedPlatform" | "toolFailed" | "busy" | "notFound" | "cookieFile" | "download" | "internal";

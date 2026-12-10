@@ -50,6 +50,10 @@ pub enum Error {
     #[error("{0}")]
     NotFound(String),
 
+    /// Файл cookies не подходит для входа: не формат Netscape или в нём нет входа в YouTube.
+    #[error("unsuitable cookies file: {0}")]
+    CookieFile(String),
+
     #[error("{message}")]
     Download {
         kind: DownloadErrorKind,
@@ -75,6 +79,7 @@ impl Error {
             Self::ToolFailed(_) => ErrorCode::ToolFailed,
             Self::Busy(_) => ErrorCode::Busy,
             Self::NotFound(_) => ErrorCode::NotFound,
+            Self::CookieFile(_) => ErrorCode::CookieFile,
             Self::Download { .. } => ErrorCode::Download,
             Self::Json(_) | Self::Logging(_) | Self::Archive(_) => ErrorCode::Internal,
         }
@@ -94,6 +99,8 @@ pub enum ErrorCode {
     ToolFailed,
     Busy,
     NotFound,
+    /// Файл cookies не подходит (этап 7).
+    CookieFile,
     /// Ошибка yt-dlp; подробная причина — в `ErrorPayload.downloadKind`.
     Download,
     Internal,

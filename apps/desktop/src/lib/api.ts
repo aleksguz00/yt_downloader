@@ -1,12 +1,15 @@
 // Единственное место, где интерфейс обращается к Rust через invoke() и слушает его события.
-// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs, search.rs и app_update.rs.
+// Имена команд совпадают с функциями в src-tauri/src/commands.rs, deps.rs, jobs.rs, search.rs,
+// account.rs и app_update.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  Account,
   AppInfo,
   AppUpdate,
   AppUpdateProgress,
+  BrowserInfo,
   DepsOverview,
   DownloadRequest,
   ErrorPayload,
@@ -16,6 +19,7 @@ import type {
   InstallProgress,
   Job,
   LinkInfo,
+  LoginRequest,
   PlanRequest,
   PlaylistPlan,
   Settings,
@@ -56,6 +60,17 @@ export const api = {
   jobsOpen: (id: number) => invoke<void>("jobs_open", { id }),
   /** Показать скачанный файл в файловом менеджере. */
   jobsReveal: (id: number) => invoke<void>("jobs_reveal", { id }),
+
+  /** Текущий вход в аккаунт (без запросов в сеть); `null` — не вошли. */
+  accountStatus: () => invoke<Account | null>("account_status"),
+  /** Поддерживаемые браузеры и найден ли каждый на этом компьютере. */
+  accountBrowsers: () => invoke<BrowserInfo[]>("account_browsers"),
+  /** Войти: cookies проверяются и сохраняются, только если YouTube пустил. */
+  accountLogin: (request: LoginRequest) => invoke<Account>("account_login", { request }),
+  /** Проверить сохранённый вход заново. */
+  accountCheck: () => invoke<Account>("account_check"),
+  /** Выйти и удалить сохранённые данные входа. */
+  accountLogout: () => invoke<void>("account_logout"),
 
   /** Найденное ранее обновление приложения (без запроса в сеть). */
   appUpdateStatus: () => invoke<AppUpdate | null>("app_update_status"),

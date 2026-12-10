@@ -22,11 +22,16 @@ static KV_RE: LazyLock<Regex> = LazyLock::new(|| {
     .expect("valid regex")
 });
 
+/// Строка cookies.txt (формат Netscape): 7 полей через табуляцию, последнее — значение.
+static NETSCAPE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^((?:[^\t\r\n]*\t){6})[^\t\r\n]+$").expect("valid regex"));
+
 /// Возвращает строку, в которой значения секретов заменены на `***`.
 pub fn redact(input: &str) -> String {
     let step1 = HEADER_RE.replace_all(input, format!("${{1}}${{2}}{MASK}"));
+    let step2 = NETSCAPE_RE.replace_all(&step1, format!("${{1}}{MASK}"));
     KV_RE
-        .replace_all(&step1, format!("${{1}}${{2}}${{3}}{MASK}"))
+        .replace_all(&step2, format!("${{1}}${{2}}${{3}}{MASK}"))
         .into_owned()
 }
 
@@ -58,6 +63,18 @@ mod tests {
             redact(r#"{"password": "hunter2"}"#),
             r#"{"password": "***"}"#
         );
+    }
+
+    #[test]
+    fn masks_netscape_cookie_lines() {
+        let out = redact(
+            "skipping cookie file entry: '#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tf6=40000'\n\
+             .youtube.com\tTRUE\t/\tTRUE\t1900000000\tYSC\tabcDEF123",
+        );
+        assert!(!out.contains("abcDEF123"), "{out}");
+        assert!(out.contains("\tYSC\t***"));
+        // Строки, где больше или меньше полей, не трогаем.
+        assert_eq!(redact("a\tb\tc"), "a\tb\tc");
     }
 
     #[test]

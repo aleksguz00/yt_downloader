@@ -39,6 +39,15 @@ export class TtlCache<V> {
   delete(key: string): void {
     this.map.delete(key);
   }
+
+  clear(): void {
+    this.map.clear();
+  }
+
+  /** Удалить записи, ключ которых подходит. */
+  deleteWhere(test: (key: string) => boolean): void {
+    for (const key of [...this.map.keys()]) if (test(key)) this.map.delete(key);
+  }
 }
 
 /**
@@ -64,11 +73,23 @@ const MINUTE = 60_000;
 const probes = new TtlCache<Promise<LinkInfo>>(300, 15 * MINUTE);
 const feeds = new TtlCache<Promise<FeedPage>>(100, 10 * MINUTE);
 
+/**
+ * Забыть всё: после входа в аккаунт или выхода прежние ответы неверны (закрытые видео
+ * стали доступны, «нужен вход» больше не нужен — или наоборот).
+ */
+export function clearCache(): void {
+  probes.clear();
+  feeds.clear();
+}
+
 /** Что по ссылке (видео или плейлист) — через кэш. */
 export function probeCached(url: string): Promise<LinkInfo> {
   const trimmed = url.trim();
   return cached(probes, trimmed, () => api.probeUrl(trimmed));
 }
+
+const feedKey = (source: FeedSource, offset: number, count: number) =>
+  JSON.stringify([source, offset, count]);
 
 /** Страница выдачи — через кэш. */
 export function feedPageCached(
@@ -76,7 +97,12 @@ export function feedPageCached(
   offset: number,
   count: number,
 ): Promise<FeedPage> {
-  return cached(feeds, JSON.stringify([source, offset, count]), () =>
-    api.feedPage(source, offset, count),
-  );
+  return cached(feeds, feedKey(source, offset, count), () => api.feedPage(source, offset, count));
+}
+
+/** Забыть все страницы ленты: «Обновить» должно спросить YouTube заново. */
+export function forgetFeed(source: FeedSource): void {
+  // Ключ — `[источник,смещение,количество]`: у страниц одной ленты общее начало.
+  const prefix = feedKey(source, 0, 0).replace(/0,0\]$/, "");
+  feeds.deleteWhere((key) => key.startsWith(prefix));
 }

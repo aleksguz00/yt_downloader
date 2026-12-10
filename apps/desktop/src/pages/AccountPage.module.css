@@ -1,0 +1,258 @@
+.page {
+  max-width: 1600px;
+}
+
+/* ---------- Вход ---------- */
+
+.login,
+.about {
+  max-width: 760px;
+  margin-bottom: 16px;
+  border-radius: calc(var(--radius) * 1.5);
+}
+
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.loginHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.loginIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.loginHead h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.loginHead p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.loginRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.loginRow select {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.loginRow button {
+  flex: 0 1 auto;
+}
+
+.login > :global([role="alert"]) {
+  margin: 0;
+}
+
+.about {
+  padding: 4px 20px;
+}
+
+.about h2 {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.about ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about li,
+.privacy {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.about li svg {
+  margin-top: 2px;
+  color: var(--ok);
+}
+
+.privacy {
+  margin: 14px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.privacy svg {
+  margin-top: 1px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn);
+  line-height: 1.45;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.field > span {
+  font-weight: 600;
+}
+
+.field input {
+  width: min(420px, 100%);
+}
+
+.field small {
+  max-width: 560px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.more summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.moreBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+}
+
+.fileLogin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.fileTitle {
+  font-weight: 600;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  line-height: 1.45;
+}
+
+.relogin {
+  margin: -6px 0 16px;
+}
+
+/* ---------- Выполнен вход ---------- */
+
+.accountBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin-bottom: 18px;
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.accountText {
+  flex: 1;
+  min-width: 180px;
+}
+
+.accountText h1 {
+  margin: 0 0 2px;
+  overflow: hidden;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.accountText p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.accountActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sections {
+  margin-bottom: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

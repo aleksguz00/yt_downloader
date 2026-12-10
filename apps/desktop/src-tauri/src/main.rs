@@ -1,6 +1,7 @@
 // В релизной сборке на Windows не открывать рядом с окном консоль.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod account;
 mod app_update;
 mod commands;
 mod deps;
@@ -11,6 +12,7 @@ mod state;
 use std::sync::{Arc, Mutex};
 
 use tauri::{Manager, RunEvent};
+use ytd_core::account::AccountStore;
 use ytd_core::deps::DependencyManager;
 use ytd_core::jobs::DownloadQueue;
 use ytd_core::logging::{self, LogGuard};
@@ -46,7 +48,11 @@ fn main() {
             );
 
             let settings = SettingsStore::open(&config_dir)?;
-            let deps = DependencyManager::new(paths.app_local_data_dir()?.join("bin"))?;
+            let data_dir = paths.app_local_data_dir()?;
+            let deps = DependencyManager::new(data_dir.join("bin"))?;
+            // Не в каталоге настроек: %LOCALAPPDATA% на Windows не синхронизируется между
+            // компьютерами (в отличие от Roaming), а cookies не должны уезжать с этого.
+            let account = AccountStore::open(&data_dir.join("account"));
             let queue = DownloadQueue::new(
                 Arc::new(jobs::TauriJobEnv(app.handle().clone())),
                 tauri::async_runtime::handle().inner().clone(),
@@ -55,6 +61,7 @@ fn main() {
                 settings,
                 deps,
                 queue,
+                account,
                 config_dir,
                 log_dir,
                 cache_dir: paths.app_cache_dir()?.join("yt-dlp"),
@@ -89,6 +96,11 @@ fn main() {
             jobs::jobs_open,
             jobs::jobs_reveal,
             search::feed_page,
+            account::account_status,
+            account::account_browsers,
+            account::account_login,
+            account::account_check,
+            account::account_logout,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Tauri application");

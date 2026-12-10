@@ -3,6 +3,7 @@
 //! Не зависит от Tauri: тот же код будет использовать Native Messaging хост
 //! для браузерного расширения (см. docs/ARCHITECTURE.md).
 
+pub mod account;
 pub mod deps;
 pub mod error;
 pub mod fsutil;

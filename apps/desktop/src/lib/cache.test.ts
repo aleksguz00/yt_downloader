@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./api", () => ({ api: {} }));
+const feedPage = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ items: [], hasMore: false, channel: null })),
+);
+vi.mock("./api", () => ({ api: { feedPage } }));
 
-import { cached, TtlCache } from "./cache";
+import type { FeedSource } from "@ytd/shared";
+
+import { cached, clearCache, feedPageCached, forgetFeed, TtlCache } from "./cache";
 
 describe("TtlCache", () => {
   it("forgets expired entries", () => {
@@ -45,5 +50,30 @@ describe("cached", () => {
       .mockResolvedValueOnce("info");
     await expect(cached(cache, "k", load)).rejects.toThrow("offline");
     await expect(cached(cache, "k", load)).resolves.toBe("info");
+  });
+});
+
+describe("feed cache", () => {
+  const subs: FeedSource = { kind: "account", feed: "subscriptions" };
+  const liked: FeedSource = { kind: "account", feed: "liked" };
+
+  it("refresh forgets only pages of that feed", async () => {
+    clearCache();
+    feedPage.mockClear();
+    await feedPageCached(subs, 0, 20);
+    await feedPageCached(subs, 20, 20);
+    await feedPageCached(liked, 0, 20);
+    await feedPageCached(subs, 0, 20);
+    expect(feedPage).toHaveBeenCalledTimes(3);
+
+    forgetFeed(subs);
+    await feedPageCached(subs, 0, 20);
+    await feedPageCached(subs, 20, 20);
+    await feedPageCached(liked, 0, 20);
+    expect(feedPage).toHaveBeenCalledTimes(5);
+
+    clearCache();
+    await feedPageCached(liked, 0, 20);
+    expect(feedPage).toHaveBeenCalledTimes(6);
   });
 });

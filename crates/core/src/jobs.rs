@@ -1120,6 +1120,7 @@ mod tests {
             ffmpeg: Some(ffmpeg.clone()),
             deno: None,
             cache_dir: None,
+            cookies: None,
         };
         let env = env(dir.path(), Some(tools));
         let queue = DownloadQueue::new(env, tokio::runtime::Handle::current());
@@ -1205,6 +1206,7 @@ mod tests {
             ffmpeg: Some(managed_tool(Tool::Ffmpeg).expect("install components in the app first")),
             deno: managed_tool(Tool::Deno),
             cache_dir: None,
+            cookies: None,
         };
         // «Uploads from jawed»: одно 19-секундное видео «Me at the zoo» (2005-04-24).
         let url = "https://www.youtube.com/playlist?list=UU4QobU6STFB0P71PMvOGN5A";
@@ -1304,6 +1306,7 @@ mod tests {
             ffmpeg: Some(find(Tool::Ffmpeg).expect("install components in the app first")),
             deno: find(Tool::Deno),
             cache_dir: None,
+            cookies: None,
         };
         println!("{tools:#?}");
         let dir = tempfile::tempdir().unwrap();

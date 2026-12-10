@@ -205,7 +205,77 @@
     },
     "account": {
       "title": "Account",
-      "stub": "Subscriptions, recommendations, Watch later and your playlists are stage 7."
+      "needComponents": "Signing in needs the yt-dlp component.",
+      "login": {
+        "title": "Sign in to your YouTube account",
+        "subtitle": "Choose the browser where you're already signed in to YouTube — no password needed."
+      },
+      "about": {
+        "title": "What signing in gives you",
+        "feeds": "Subscriptions, recommendations, Watch later, liked videos, your playlists and history — right here, with Download buttons.",
+        "restricted": "Age-restricted and members-only videos and your private playlists become downloadable.",
+        "everywhere": "The sign-in works across the app: search, links and the queue.",
+        "how": "When you sign in through a browser, the app stores only its name and takes the current sign-in from it on every request — it won't expire until you sign out of YouTube in the browser.",
+        "privacy": "The app never learns your password; sign-in data goes nowhere but YouTube itself and never gets into logs. Sign out deletes everything the app saved."
+      },
+      "checking": "Checking the YouTube sign-in…",
+      "checkingHint": "This usually takes a few seconds.",
+      "browser": {
+        "label": "Browser",
+        "notFound": "{{browser}} — not found",
+        "windowsChromium": "On Windows, Chrome, Edge and other Chromium browsers often don't let the sign-in be read. Firefox or a cookies.txt file (under Advanced) is more reliable.",
+        "more": "Advanced: browser profile, sign in with a file",
+        "profile": "Browser profile",
+        "profilePlaceholder": "Default: the last used one",
+        "profileHint": "Profile name (e.g. “Profile 1” in Chrome) or the full path to the profile folder. Needed if there are several profiles and YouTube isn't open in the last used one.",
+        "keyring": "Keyring",
+        "keyringHint": "Where the browser keeps the cookie encryption key. If no sign-in is found although the browser is signed in to YouTube, pick it by hand (on Hyprland and Sway it's usually GNOME Keyring).",
+        "login": "Sign in with {{browser}}"
+      },
+      "keyring": {
+        "auto": "Detect automatically",
+        "gnomeKeyring": "GNOME Keyring (Secret Service)",
+        "kwallet6": "KWallet 6",
+        "kwallet5": "KWallet 5",
+        "basicText": "No encryption"
+      },
+      "file": {
+        "title": "Sign in with a cookies.txt file",
+        "hint": "A fallback if signing in from a browser doesn't work (e.g. Chrome on Windows). The app keeps only YouTube and Google cookies from the file, readable only by your user account.",
+        "step1": "Install a browser extension that exports cookies as cookies.txt (Netscape format), e.g. “Get cookies.txt LOCALLY” for Chrome and Edge or “cookies.txt” for Firefox.",
+        "step2": "Open a private (incognito) window, sign in to YouTube and export the cookies of youtube.com.",
+        "step3": "Close the private window without signing out. Otherwise YouTube soon rotates the cookies in the open window and the app's sign-in expires.",
+        "pick": "Choose a cookies.txt file…",
+        "pickTitle": "cookies.txt file",
+        "allFiles": "All files"
+      },
+      "loginErrors": {
+        "loginRequired": "YouTube doesn't see a sign-in. Open YouTube in this browser, sign in and try again. If there are several profiles, choose one under Advanced.",
+        "cookiesExpired": "YouTube rejected the sign-in — it has expired. If you used a browser, open YouTube there and sign in again. If a file, export the cookies again from a private window (steps under Advanced).",
+        "cookiesUnreadable": "Couldn't read the sign-in from the browser. Close the browser completely and try again. On Linux, Chromium browsers may need a keyring chosen under Advanced. If that doesn't help, choose Firefox or sign in with a cookies.txt file (also under Advanced)."
+      },
+      "relogin": "Sign in again",
+      "signedIn": "Signed in",
+      "via": {
+        "browser": "with {{browser}}",
+        "file": "with a cookies.txt file"
+      },
+      "checked": "checked {{time}}",
+      "check": "Check sign-in",
+      "checkHint": "Make sure YouTube still accepts the sign-in",
+      "logout": "Sign out",
+      "logoutHint": "Sign out and delete the saved sign-in data",
+      "sections": {
+        "subscriptions": "Subscriptions",
+        "recommended": "Recommended",
+        "watchLater": "Watch later",
+        "liked": "Liked",
+        "playlists": "Playlists",
+        "history": "History"
+      },
+      "refresh": "Refresh",
+      "pickHint": "Open the whole list: pick videos, set the order and file names, or merge into one file",
+      "empty": "Nothing here yet."
     }
   },
   "settings": {
@@ -261,7 +331,8 @@
     "internal": "Internal error",
     "unknown": "Unknown error",
     "startFailed": "The app failed to start",
-    "details": "Details"
+    "details": "Details",
+    "cookieFile": "This file won't work: a Netscape-format cookies.txt with a signed-in YouTube session is needed"
   },
   "common": {
     "loading": "Loading…",
@@ -390,10 +461,12 @@
   "downloadErrors": {
     "invalidUrl": "Link not recognized — a YouTube video link is needed",
     "unavailable": "Video unavailable: removed, private or restricted by the author",
-    "ageRestricted": "Age-restricted video — signing in is required (coming later)",
-    "loginRequired": "YouTube requires signing in (coming later)",
+    "ageRestricted": "Age-restricted video — it needs a signed-in account (Account page)",
+    "loginRequired": "YouTube requires signing in — sign in on the Account page",
+    "cookiesExpired": "Your sign-in has expired: YouTube no longer accepts these cookies. Sign in again on the Account page",
+    "cookiesUnreadable": "Couldn't read the browser's cookies to sign in — close the browser and retry, or sign in another way on the Account page",
     "playlist": "This is a playlist — open it on the Links page to choose videos",
-    "playlistUnavailable": "The playlist is private or does not exist. Private playlists will open after signing in (coming later)",
+    "playlistUnavailable": "The playlist is private or doesn't exist. If it's your private playlist, sign in on the Account page",
     "live": "Live streams and premieres are not supported yet",
     "formatUnavailable": "The requested format is unavailable — try another quality",
     "extractorBroken": "YouTube changed something — updating yt-dlp usually helps",
@@ -414,5 +487,10 @@
     "upToDate": "You have the latest version",
     "autoCheck": "Check for app updates automatically",
     "waitDownloads": "The app can be updated once downloads finish"
+  },
+  "downloadErrorsSignedIn": {
+    "ageRestricted": "The age-restricted video didn't open even with your account: its age may not be verified. Check the sign-in on the Account page",
+    "loginRequired": "No access even with your account: members-only or private video, or the sign-in has expired (check on the Account page)",
+    "playlistUnavailable": "The playlist is private or doesn't exist — your account has no access to it"
   }
 }

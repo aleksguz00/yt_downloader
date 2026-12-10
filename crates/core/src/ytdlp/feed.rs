@@ -1,6 +1,7 @@
-//! Выдача поиска и вкладки канала (этап 6, SRCH-1…SRCH-5) — постранично.
+//! Выдача поиска, вкладки канала (этап 6, SRCH-1…SRCH-5) и разделы аккаунта (этап 7, ACC-2) —
+//! постранично.
 //!
-//! И то и другое для yt-dlp — «плейлист»: `-J --flat-playlist` отдаёт элементы без запроса
+//! Всё это для yt-dlp — «плейлист»: `-J --flat-playlist` отдаёт элементы без запроса
 //! по каждому, а `-I начало:конец` ограничивает, сколько их достать. Следующая страница —
 //! новый запуск с другим диапазоном: yt-dlp заново листает выдачу с начала (в «плоском»
 //! режиме это один запрос к YouTube на каждые ~20 элементов).
@@ -9,13 +10,12 @@ use std::time::Duration;
 
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use tokio::process::Command;
 use ts_rs::TS;
 
 use super::errors::DownloadErrorKind;
 use super::{
-    RawEntry, RawThumbnail, ToolPaths, absolute_url, command, download_error, entry_problem,
-    error_from_stderr, pick_thumbnail,
+    RawEntry, RawThumbnail, ToolPaths, YtCommand, absolute_url, command, download_error,
+    entry_problem, pick_thumbnail, stderr_error,
 };
 use crate::{Error, Result};
 
@@ -90,6 +90,34 @@ impl ChannelTab {
     }
 }
 
+/// Раздел аккаунта (ACC-2). Нужен вход — без него yt-dlp ответит «нужен вход».
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AccountFeed {
+    Subscriptions,
+    Recommended,
+    WatchLater,
+    Liked,
+    /// Свои и сохранённые плейлисты.
+    Playlists,
+    History,
+}
+
+impl AccountFeed {
+    /// Ключевые слова yt-dlp (`:ytsubs`…) или адреса страниц YouTube.
+    pub fn url(self) -> &'static str {
+        match self {
+            Self::Subscriptions => ":ytsubs",
+            Self::Recommended => ":ytrec",
+            Self::WatchLater => "https://www.youtube.com/playlist?list=WL",
+            Self::Liked => "https://www.youtube.com/playlist?list=LL",
+            Self::Playlists => "https://www.youtube.com/feed/playlists",
+            Self::History => ":ythistory",
+        }
+    }
+}
+
 /// Откуда брать страницы.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -102,6 +130,10 @@ pub enum FeedSource {
     Channel {
         url: String,
         tab: ChannelTab,
+    },
+    /// Раздел аккаунта.
+    Account {
+        feed: AccountFeed,
     },
 }
 
@@ -308,6 +340,7 @@ impl FeedSource {
         match self {
             Self::Search { query } => Ok(search_url(query)),
             Self::Channel { url, tab } => channel_tab_url(url, *tab),
+            Self::Account { feed } => Ok(feed.url().to_owned()),
         }
     }
 }
@@ -318,13 +351,13 @@ fn count(n: Option<f64>) -> Option<u64> {
     n.filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64)
 }
 
-fn parse_item(e: RawEntry) -> Option<FeedItem> {
+fn parse_item(e: RawEntry, signed_in: bool) -> Option<FeedItem> {
     let id = e.id.clone().filter(|id| !id.is_empty())?;
     let url = e.url.clone().filter(|u| u.starts_with("http"));
     let channel_url = e.channel_url.clone();
     match e.ie_key.as_deref() {
         Some("Youtube") => Some(FeedItem::Video(FeedVideo {
-            problem: entry_problem(&e),
+            problem: entry_problem(&e, signed_in),
             url: url.unwrap_or_else(|| format!("https://www.youtube.com/watch?v={id}")),
             title: e.title.unwrap_or_else(|| id.clone()),
             channel: e.channel.or(e.uploader),
@@ -383,19 +416,19 @@ fn parse_header(raw: &RawFeed) -> Option<ChannelHeader> {
 }
 
 /// `want` — сколько элементов нужно; yt-dlp просили на один больше, чтобы узнать, есть ли ещё.
-fn parse_feed(json: &str, source: &FeedSource, want: usize) -> Result<FeedPage> {
+fn parse_feed(json: &str, source: &FeedSource, want: usize, signed_in: bool) -> Result<FeedPage> {
     let mut raw: RawFeed = serde_json::from_str(json)?;
     let has_more = raw.entries.len() > want;
     let channel = match source {
         FeedSource::Channel { .. } => parse_header(&raw),
-        FeedSource::Search { .. } => None,
+        FeedSource::Search { .. } | FeedSource::Account { .. } => None,
     };
     let entries = std::mem::take(&mut raw.entries);
     let items = entries
         .into_iter()
         .take(want)
         .flatten()
-        .filter_map(parse_item)
+        .filter_map(|e| parse_item(e, signed_in))
         .map(|item| match (item, &channel) {
             // На вкладке «Плейлисты» вместо автора приходит слово «Playlist»: автор — сам канал.
             (FeedItem::Playlist(mut p), Some(header)) => {
@@ -414,8 +447,8 @@ fn parse_feed(json: &str, source: &FeedSource, want: usize) -> Result<FeedPage> 
 }
 
 /// Аргументы запуска yt-dlp для страницы выдачи: `offset` — сколько элементов уже показано.
-fn feed_command(paths: &ToolPaths, url: &str, offset: u32, count: u32) -> Command {
-    let mut cmd = command(paths);
+fn feed_command(paths: &ToolPaths, url: &str, offset: u32, count: u32) -> Result<YtCommand> {
+    let mut cmd = command(paths)?;
     let first = offset.saturating_add(1);
     // Один лишний — чтобы узнать, есть ли следующая страница.
     let last = offset.saturating_add(count).saturating_add(1);
@@ -424,7 +457,7 @@ fn feed_command(paths: &ToolPaths, url: &str, offset: u32, count: u32) -> Comman
         .arg("-I")
         .arg(format!("{first}:{last}"))
         .args(["--", url]);
-    cmd
+    Ok(cmd)
 }
 
 /// Страница выдачи поиска или вкладки канала.
@@ -436,7 +469,7 @@ pub async fn feed_page(
 ) -> Result<FeedPage> {
     let count = count.clamp(1, MAX_PAGE);
     let url = source.url()?;
-    let mut cmd = feed_command(paths, &url, offset, count);
+    let mut cmd = feed_command(paths, &url, offset, count)?;
     cmd.stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let output = tokio::time::timeout(FEED_TIMEOUT, cmd.output())
@@ -444,14 +477,13 @@ pub async fn feed_page(
         .map_err(|_| download_error("timed out while loading results".into()))?
         .map_err(|e| Error::ToolFailed(format!("cannot start yt-dlp: {e}")))?;
     if !output.status.success() {
-        return Err(download_error(error_from_stderr(&String::from_utf8_lossy(
-            &output.stderr,
-        ))));
+        return Err(stderr_error(&String::from_utf8_lossy(&output.stderr)));
     }
     parse_feed(
         &String::from_utf8_lossy(&output.stdout),
         source,
         count as usize,
+        paths.signed_in(),
     )
 }
 
@@ -559,7 +591,7 @@ mod tests {
         let source = FeedSource::Search {
             query: query(SearchKind::Video, SearchOrder::Relevance, UploadPeriod::Any),
         };
-        let page = parse_feed(json, &source, 5).unwrap();
+        let page = parse_feed(json, &source, 5, false).unwrap();
         assert!(page.has_more, "6 entries for 5 requested");
         assert!(page.channel.is_none());
         let [
@@ -587,7 +619,7 @@ mod tests {
         assert_eq!(c.subscribers, Some(8620));
         assert_eq!(c.thumbnail.as_deref(), Some("https://yt3.ggpht.com/s176"));
 
-        let last = parse_feed(json, &source, 10).unwrap();
+        let last = parse_feed(json, &source, 10, false).unwrap();
         assert!(!last.has_more);
     }
 
@@ -610,7 +642,7 @@ mod tests {
             url: "https://www.youtube.com/channel/UCk".into(),
             tab: ChannelTab::Playlists,
         };
-        let page = parse_feed(json, &source, 20).unwrap();
+        let page = parse_feed(json, &source, 20, false).unwrap();
         let header = page.channel.unwrap();
         assert_eq!(header.title, "Kernel Recipes");
         assert_eq!(
@@ -627,20 +659,7 @@ mod tests {
         assert_eq!(p.channel.as_deref(), Some("Kernel Recipes"));
     }
 
-    fn managed_ytdlp() -> ToolPaths {
-        let bin = dirs::data_local_dir()
-            .expect("data dir")
-            .join("io.github.ytdownloader.desktop")
-            .join("bin");
-        let manager = crate::deps::DependencyManager::new(bin).unwrap();
-        let tool = |t| manager.resolve(t, crate::deps::ToolSource::Managed);
-        ToolPaths {
-            ytdlp: tool(crate::deps::Tool::YtDlp).expect("install components in the app first"),
-            ffmpeg: None,
-            deno: tool(crate::deps::Tool::Deno),
-            cache_dir: None,
-        }
-    }
+    use crate::ytdlp::tests::managed_ytdlp;
 
     /// Настоящий поиск: видео, вторая страница, плейлисты, каналы, вкладки канала.
     /// Запуск: `cargo test -p ytd-core real_search -- --ignored --nocapture`
@@ -724,14 +743,32 @@ mod tests {
     }
 
     #[test]
-    fn page_range_asks_one_extra() {
-        let paths = ToolPaths {
-            ytdlp: "yt-dlp".into(),
-            ffmpeg: None,
-            deno: None,
-            cache_dir: None,
+    fn account_feeds_have_no_channel_header() {
+        let json = r#"{"_type": "playlist", "id": "WL", "title": "Watch later",
+            "channel": "Me", "channel_url": "https://www.youtube.com/channel/UCme",
+            "entries": [
+                {"_type": "url", "ie_key": "Youtube", "id": "m", "title": "Members",
+                 "url": "https://www.youtube.com/watch?v=m", "availability": "subscriber_only"}
+            ]}"#;
+        let source = FeedSource::Account {
+            feed: AccountFeed::WatchLater,
         };
-        let cmd = feed_command(&paths, "https://u", 20, 20);
+        assert_eq!(
+            source.url().unwrap(),
+            "https://www.youtube.com/playlist?list=WL"
+        );
+        let page = parse_feed(json, &source, 20, true).unwrap();
+        assert!(page.channel.is_none());
+        let [FeedItem::Video(v)] = page.items.as_slice() else {
+            panic!("expected one video");
+        };
+        assert_eq!(v.problem, None, "signed in: members-only may be available");
+    }
+
+    #[test]
+    fn page_range_asks_one_extra() {
+        let paths = crate::ytdlp::tests::paths(None);
+        let cmd = feed_command(&paths, "https://u", 20, 20).unwrap();
         let args: Vec<String> = cmd
             .as_std()
             .get_args()

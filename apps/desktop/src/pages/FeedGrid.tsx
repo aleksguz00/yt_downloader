@@ -21,7 +21,7 @@ import { defaultOptions } from "../lib/options";
 import { useErrorText } from "../lib/useErrorText";
 import { useBatch } from "../state/batch-context";
 import { isActive, useJobs } from "../state/jobs-context";
-import { useSearch } from "../state/search-context";
+import { useBrowse } from "../state/browse-context";
 import { useSettings } from "../state/settings-context";
 import styles from "./FeedGrid.module.css";
 
@@ -53,35 +53,34 @@ function useQueueMarks(): Map<string, Mark> {
 }
 
 /**
- * Лента карточек (SRCH-1) с подгрузкой следующей страницы (SRCH-2): выдача поиска
- * или вкладка канала. `viewId` — чья лента: `null` — выдача поиска.
+ * Лента карточек (SRCH-1) с подгрузкой следующей страницы (SRCH-2): выдача поиска,
+ * вкладка канала или раздел аккаунта. `viewId` — чья лента: `null` — верхнего уровня.
  */
 export function FeedBody({
   feed,
   viewId,
   inChannel = false,
+  emptyText,
 }: {
   feed: Feed;
   viewId: number | null;
   /** На странице канала имя канала в карточках не нужно. */
   inChannel?: boolean;
+  /** Что написать, если лента пустая. */
+  emptyText: string;
 }) {
   const { t } = useTranslation();
-  const search = useSearch();
+  const browse = useBrowse();
   const batch = useBatch();
   const marks = useQueueMarks();
   const listed = useMemo(() => new Set(batch.items.map((i) => i.key)), [batch.items]);
 
   if (feed.status === "loading") return <Skeleton />;
   if (feed.status === "error") {
-    return <ErrorBox error={feed.error} onRetry={() => search.retry(viewId)} />;
+    return <ErrorBox error={feed.error} onRetry={() => browse.retry(viewId)} />;
   }
   if (feed.items.length === 0) {
-    return (
-      <p className={styles.empty}>
-        {inChannel ? t("pages.search.channel.empty") : t("pages.search.nothing")}
-      </p>
-    );
+    return <p className={styles.empty}>{emptyText}</p>;
   }
 
   return (
@@ -103,9 +102,9 @@ export function FeedBody({
             <LoaderCircle size={18} className={styles.spin} /> {t("pages.search.loadingMore")}
           </span>
         ) : feed.more === "error" ? (
-          <ErrorBox error={feed.error} onRetry={() => search.loadMore(viewId)} />
+          <ErrorBox error={feed.error} onRetry={() => browse.loadMore(viewId)} />
         ) : feed.hasMore ? (
-          <button type="button" onClick={() => search.loadMore(viewId)}>
+          <button type="button" onClick={() => browse.loadMore(viewId)}>
             {t("pages.search.more")}
           </button>
         ) : (
@@ -153,14 +152,14 @@ function ChannelName({
   url: string | null;
   inChannel: boolean;
 }) {
-  const search = useSearch();
+  const browse = useBrowse();
   if (!name || inChannel) return null;
   if (!url) return <span className={styles.channel}>{name}</span>;
   return (
     <button
       type="button"
       className={styles.channelLink}
-      onClick={() => search.openChannel({ url, title: name, avatar: null })}
+      onClick={() => browse.openChannel({ url, title: name, avatar: null })}
     >
       {name}
     </button>
@@ -198,7 +197,7 @@ function VideoCard({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const search = useSearch();
+  const browse = useBrowse();
   const jobs = useJobs();
   const { settings } = useSettings();
   const errorText = useErrorText();
@@ -206,7 +205,7 @@ function VideoCard({
   const [error, setError] = useState<string | null>(null);
 
   const openForm = () =>
-    search.openVideo({ url: video.url, title: video.title, thumbnail: video.thumbnail });
+    browse.openVideo({ url: video.url, title: video.title, thumbnail: video.thumbnail });
 
   // «Скачать» — сразу в очередь с настройками по умолчанию (SRCH-4). Качество «не выше»
   // yt-dlp подберёт сам из доступных у этого видео.
@@ -310,8 +309,8 @@ function PlaylistCard({
   inChannel: boolean;
 }) {
   const { t } = useTranslation();
-  const search = useSearch();
-  const open = () => search.openPlaylist({ url: playlist.url, title: playlist.title });
+  const browse = useBrowse();
+  const open = () => browse.openPlaylist({ url: playlist.url, title: playlist.title });
   return (
     <article className={styles.card}>
       <button type="button" className={styles.thumb} onClick={open}>
@@ -344,9 +343,9 @@ function PlaylistCard({
 
 function ChannelCard({ channel }: { channel: FeedChannel }) {
   const { t, i18n } = useTranslation();
-  const search = useSearch();
+  const browse = useBrowse();
   const open = () =>
-    search.openChannel({ url: channel.url, title: channel.title, avatar: channel.thumbnail });
+    browse.openChannel({ url: channel.url, title: channel.title, avatar: channel.thumbnail });
   const meta = [
     channel.handle,
     channel.subscribers !== null

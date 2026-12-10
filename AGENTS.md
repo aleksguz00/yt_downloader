@@ -51,6 +51,7 @@
 | `cargo test -p ytd-core real_download -- --ignored --nocapture` | настоящее скачивание через очередь (нужны компоненты, установленные приложением; Linux и Windows) |
 | `cargo test -p ytd-core real_playlist -- --ignored --nocapture` | настоящий плейлист: состав, имя по шаблону с `{date}`, повторный запуск (PL-8), склейка в mp3 |
 | `cargo test -p ytd-core real_search -- --ignored --nocapture` | настоящий поиск: видео, вторая страница, по просмотрам, плейлисты, каналы, вкладки канала (нужен yt-dlp, установленный приложением) |
+| `YTD_TEST_BROWSER=firefox cargo test -p ytd-core real_account -- --ignored --nocapture` | настоящий вход и все разделы аккаунта; вместо браузера — `YTD_TEST_COOKIES=/путь/cookies.txt`, профиль — `YTD_TEST_PROFILE` (нужен вход в YouTube) |
 | `cargo test -p ytd-core real_merge -- --ignored --nocapture` | склейка заранее подготовленных частей через ffmpeg приложения (без сети) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | линтер Rust |
 | `cargo fmt --all` | форматирование Rust |
@@ -80,27 +81,31 @@ crates/core/src/          ядро (без Tauri)
   naming.rs               санитизация имён файлов (Windows/Linux), «Имя (1)», шаблоны имён плейлиста
   playlist.rs             план плейлиста: папка и итоговые имена файлов (для предпросмотра)
   merge.rs                склейка плейлиста: ffprobe, совместимость частей, главы, запуск ffmpeg
-  ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (probe_link — видео или
-                          плейлист, download), feed.rs (поиск и вкладки канала постранично), format.rs
-                          (аргументы выбора формата), progress.rs (разбор прогресса), errors.rs
+  account.rs              вход в аккаунт: браузеры, разбор cookies.txt, AccountStore (вход, выход)
+  ytdlp/                  ЕДИНСТВЕННОЕ место запуска yt-dlp: mod.rs (command() — общие аргументы и
+                          cookies входа; probe_link — видео или плейлист, download), feed.rs (поиск,
+                          вкладки канала, разделы аккаунта постранично), account.rs (проверка входа),
+                          format.rs (аргументы выбора формата), progress.rs (разбор прогресса), errors.rs
   jobs.rs                 очередь загрузок DownloadQueue (в т. ч. склейка плейлиста); JobEnv — связь с приложением
   deps/                   менеджер yt-dlp/ffmpeg/Deno: platform.rs (что качать), github.rs,
                           download.rs (SHA256), archive.rs (zip/tar.xz), manifest.rs (deps.json)
 apps/desktop/src-tauri/   Tauri-обвязка: main.rs (запуск), commands.rs (команды для UI),
                           deps.rs (команды компонентов + фоновая проверка обновлений),
                           jobs.rs (предпросмотр ссылки, план плейлиста, команды очереди, события jobs:*),
-                          search.rs (страница выдачи поиска / вкладки канала),
+                          search.rs (страница выдачи поиска / вкладки канала / раздела аккаунта),
+                          account.rs (вход в аккаунт, проверка, выход),
                           app_update.rs (обновление самого приложения, события app-update:*)
 apps/desktop/src/         интерфейс
   lib/api.ts              ЕДИНСТВЕННОЕ место вызовов invoke() — новые команды добавлять сюда
   lib/links.ts            разбор вставленного текста в список ссылок, ключ повтора видео
   lib/playlist.ts         плейлист: сортировка, диапазон «1-10, 15», шаблоны имён
-  lib/feed.ts, cache.ts   лента поиска (страницы без повторов); кэш сведений в памяти (выдача, probe_url)
+  lib/feed.ts, cache.ts   лента карточек (страницы без повторов); кэш сведений в памяти (выдача, probe_url)
   state/                  контексты: настройки (SettingsProvider), компоненты (DepsProvider),
                           очередь загрузок (JobsProvider), черновик «Ссылок» (LinksProvider),
                           список ссылок (BatchProvider), открытый плейлист (PlaylistProvider,
-                          хук usePlaylistState), поиск (SearchProvider: выдача, экраны канала/видео/
-                          плейлиста), обновление приложения (AppUpdateProvider)
+                          хук usePlaylistState), ленты карточек с экранами канала/видео/плейлиста
+                          (хук useBrowseState, BrowseContext), поиск (SearchProvider), аккаунт
+                          (AccountProvider: вход и разделы), обновление приложения (AppUpdateProvider)
   i18n/locales/*.json     переводы (ключи ru и en должны совпадать — проверяется тестом)
   pages/, components/     экраны и общие компоненты (стили — CSS Modules рядом с компонентом)
 packages/shared/          общие TS-типы (generated/ — только через `pnpm gen:types`)
@@ -143,7 +148,8 @@ scripts/                  вспомогательные скрипты (set-ver
 
 ### Безопасность и приватность
 - Cookies / данные аккаунта — секрет: не логировать, не отправлять никуда, хранить с минимальными правами
-  доступа (или в keyring ОС). В логах маскировать.
+  доступа (или в keyring ОС). В логах маскировать. yt-dlp получает их только через `ytdlp::command()`:
+  он перезаписывает файл из `--cookies`, поэтому каждому запуску — своя копия (ADR 0005).
 - Скачанные бинарники зависимостей проверять по контрольной сумме (SHA256 из релиза).
 - Tauri capabilities — минимально необходимые; не открывать UI доступ к произвольному shell.
 
